@@ -715,10 +715,11 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+  import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app-check.js";
   import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
   import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, orderBy, increment, getDocs, where, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
-  const db = getFirestore(initializeApp({
+  const fbApp = initializeApp({
     apiKey: "AIzaSyCyVJFmFkJYv_4PKfhjceAUp46UuKlinyk",
     authDomain: "html-8681d.firebaseapp.com",
     projectId: "html-8681d",
@@ -726,7 +727,10 @@
     messagingSenderId: "859458888743",
     appId: "1:859458888743:web:7862cb0939da943003da02",
     measurementId: "G-D3WYTNM7PC"
-  }));
+  });
+  // App Check（監視モード）: 正規のサイトからのアクセスかを確認するための通行証を付ける
+  try { initializeAppCheck(fbApp, { provider: new ReCaptchaEnterpriseProvider('6LcfXUguAAAAAEmalrf86dAWnbrz6fQXKdK3JMo2'), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); }
+  const db = getFirestore(fbApp);
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
