@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTML掲示板（究極進化版）｜HTML・CSS学習／コミュニティ</title>
+<meta name="description" content="HTML・CSSの作品を投稿・閲覧し、コメントなどで交流できる学習コミュニティです。">
+<meta name="category" content="HTML・CSS学習／コミュニティ">
+<meta name="keywords" content="HTML学習,CSS学習,Web制作,プログラミング学習,コミュニティ">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
+<style>
+  :root {
+    --primary: #007aff;
+    --secondary: #8e8e93;
+    --danger: #ff3b30;
+    --success: #34c759;
+    --bg: #f5f5f7;
+    --card-bg: #fafafa;
+    --border: #ccc;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: #fff; display: flex; justify-content: center; min-height: 100vh; color: #333; width: 100vw; overflow-x: hidden; }
+  .app-container { width: 100%; background: transparent; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
+  .screen { display: none; flex-direction: column; padding: 15px; flex: 1; &.active { display: flex; } }
+  h2, h3 { margin-bottom: 15px; text-align: center; }
+
+  input:not([type="file"]), select, textarea {
+    width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 16px;
+  }
+  textarea { height: 100px; font-family: monospace; resize: vertical; }
+
+  button {
+    width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius);
+    font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px;
+    &:active { opacity: 0.8; }
+    &.btn-secondary { background: var(--secondary); }
+    &.btn-danger { background: var(--danger); }
+    &.btn-success { background: var(--success); }
+    &.btn-quest { background: linear-gradient(135deg, #ff9500, #ff5e3a); box-shadow: 0 3px 10px rgba(255,149,0,.35); }
+  }
+
+  header {
+    background: #f8f8f8; border-bottom: 1px solid #e0e0e0; padding: 10px 15px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: nowrap; gap: 6px;
+    .nav-tabs {
+      display: flex; gap: 4px; flex-wrap: nowrap; min-width: 0;
+      button { padding: 6px 7px; font-size: 11px; margin: 0; width: auto; position: relative; white-space: nowrap; }
+    }
+  }
+  .badge-dot { position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; background: var(--danger); border-radius: 50%; display: none; }
+
+  .card-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 15px;
+    @media (min-width: 600px) { grid-template-columns: repeat(4, 1fr); }
+    @media (min-width: 1024px) { grid-template-columns: repeat(6, 1fr); }
+  }
+
+  .card {
+    position: relative; border: 1px solid var(--border); border-radius: var(--radius); min-height: 175px; padding: 8px;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    background: var(--card-bg); font-weight: bold; word-break: break-all; text-align: center; cursor: pointer; transition: .2s;
+    &:hover { background: #f0f0f5; }
+    &.favorite-card { border: 2px solid #ffcc00; background: #fffdf0; }
+    &.admin-card { background: #eef6ff; border-color: var(--primary); color: var(--primary); justify-content: center; }
+  }
+  .card-top-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+  .card-author { font-size: 10px; color: var(--primary); font-weight: normal; }
+  .star-btn { background: none; border: none; font-size: 18px; color: #ccc; padding: 0; margin: 0; width: auto; line-height: 1; &.active { color: #ffcc00; } }
+  .card-title { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; margin: 4px 0; overflow: hidden; }
+  .card-bottom-bar { width: 100%; display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .card-btn {
+    background: #e5f2ff; color: var(--primary); border: 1px solid var(--primary); font-size: 10px; padding: 3px 6px; border-radius: 4px; width: auto; margin: 0;
+    &.card-btn-danger { background: #ffe5e5; color: var(--danger); border-color: var(--danger); }
+  }
+
+  .admin-menu, .sample-btn-group, .quest-tabs, .filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .admin-menu { margin-bottom: 20px; }
+  .sample-btn-group { margin-bottom: 10px; button { flex: 1; min-width: 90px; font-size: 12px; padding: 8px; margin: 0; } }
+  .quest-tabs { margin-bottom: 12px; button { margin: 0; padding: 8px; font-size: 13px; flex: 1; } }
+  .filter-row { flex-wrap: nowrap; select { min-width: 0; flex: 1; } }
+
+  .user-card-item, .mail-card-item { background: #f9f9f9; border: 1px solid #ddd; border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+  .user-info-row, .mail-info-row { font-size: 13px; margin-bottom: 4px; word-break: break-all; }
+  .user-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; button { padding: 6px; font-size: 12px; margin: 0; flex: 1; } .readonly-toggle { background: #6f42c1; } }
+
+  .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+  .list-item-controls { display: flex; gap: 5px; button { padding: 4px 8px; font-size: 12px; width: auto; margin: 0; } }
+  .error-msg { color: red; font-size: 12px; margin-bottom: 10px; }
+
+  .user-info-banner {
+    background: rgba(0,122,255,.14); color: inherit; padding: 8px 12px; border-radius: 6px; font-size: 14px; margin-bottom: 15px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .wallet-pill { background: rgba(127,127,127,.2); color: inherit; border: 1px solid rgba(127,127,127,.45); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: bold; }
+  .sync-status-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: bold; }
+  .sync-online { background: #d4edda; color: #155724; }
+  .sync-offline { background: #fff3cd; color: #856404; }
+
+  .file-upload-box { background: #f0f0f0; padding: 15px; border-radius: var(--radius); margin-bottom: 15px; }
+  .file-input { width: 100%; margin: 4px 0 10px; font-size: 14px; }
+  .blocked-box { text-align: center; margin: auto 0; padding: 20px; background: #fff0f0; border: 2px solid var(--danger); border-radius: 12px; }
+  .timer-display { font-size: 22px; font-weight: bold; color: var(--danger); margin: 20px 0; padding: 10px; background: #fff; border-radius: var(--radius); border: 1px dashed var(--danger); }
+
+  .toast-notification {
+    position: fixed; top: 20px; right: 20px; background: var(--success); color: #fff; padding: 12px 20px;
+    border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.25); font-size: 14px; font-weight: bold;
+    z-index: 1200; display: none; max-width: calc(100vw - 40px); animation: fadeInOut 4s forwards;
+  }
+  @keyframes fadeInOut {
+    0%, 100% { opacity: 0; transform: translateY(-20px); }
+    15%, 85% { opacity: 1; transform: translateY(0); }
+  }
+
+  .modal-overlay {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,.65);
+    display: none; justify-content: center; align-items: center; z-index: 100;
+  }
+  .modal-content { background: #fff; width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .dialog-card {
+    background: #fff; color: #222; width: min(500px, calc(100vw - 24px)); max-height: 88vh; border-radius: 14px;
+    padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; overflow-y: auto;
+  }
+  .ai-notice { display: none; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; background: var(--success); color: #fff; font-size: 12px; padding: 8px 14px; border-radius: 999px; text-align: center; max-width: calc(100% - 24px); pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+  .modal-header {
+    padding: 10px 15px; background: #f8f8f8; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    h3 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  }
+  .modal-header-actions {
+    display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: wrap;
+    button { width: auto; margin: 0; padding: 7px 9px; font-size: 12px; white-space: nowrap; }
+    .modal-compact-action { min-width: 0; padding: 7px 8px; }
+  }
+  .modal-viewport-wrap {
+    flex: 1; width: 100%; height: 100%; display: flex; justify-content: center; align-items: stretch; background: #1c1c1e; overflow: auto; min-height: 0;
+    &.mobile-preview {
+      padding: 14px 8px; align-items: center;
+      .modal-body { flex: none; width: 375px; max-width: 100%; height: min(740px, 100%); border-radius: 26px; border: 8px solid #3a3a3c; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+    }
+  }
+  .modal-body { flex: 1; width: 100%; height: 100%; border: none; background: #fff; transition: width .25s ease, max-width .25s ease; min-height: 0; }
+  .news-modal-body { padding: 20px; overflow-y: auto; line-height: 1.6; }
+  .news-date { color: var(--secondary); font-size: 13px; margin-bottom: 15px; }
+  .news-text { white-space: pre-wrap; font-size: 15px; margin-bottom: 20px; }
+
+  .post-filters { margin: 4px 0 10px; }
+  .post-category, .post-tags { font-size: 10px; font-weight: normal; color: #666; }
+  .post-tags { overflow-wrap: anywhere; }
+  .post-social-panel {
+    position: absolute; z-index: 30; right: 10px; bottom: 10px; width: min(360px, calc(100% - 20px)); max-height: 42%;
+    overflow: hidden; padding: 9px; border: 1px solid #bbb; border-radius: 12px; box-shadow: 0 5px 24px rgba(0,0,0,.3); background: #fff; color: #222;
+  }
+  .comment-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .comment-panel-close { width: auto !important; margin: 0 !important; padding: 3px 8px !important; }
+  .post-comments-list { max-height: 100px; overflow-y: auto; font-size: 13px; }
+  .comment-item { padding: 5px 0; border-bottom: 1px solid #e5e5e5; overflow-wrap: anywhere; }
+  .comment-entry { display: flex; gap: 6px; margin-top: 7px; input { margin: 0; min-width: 0; flex: 1; } button { width: auto; margin: 0; padding: 8px 12px; } }
+  .readonly-banner { background: #fff3cd; color: #664d03; border: 1px solid #ffecb5; border-radius: var(--radius); padding: 9px; margin-bottom: 10px; font-size: 13px; }
+
+  .quest-summary-box { background: linear-gradient(135deg, #1c1c1e, #2c2c2e); color: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; display: flex; justify-content: space-around; text-align: center; }
+  .quest-summary-val { font-size: 17px; font-weight: bold; color: #ffd60a; }
+  .quest-item { border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--card-bg); color: #222; &.done { border-color: var(--success); background: #f0fff4; } }
+  .quest-item-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 14px; margin-bottom: 4px; gap: 8px; }
+  .quest-reward-badge { font-size: 12px; color: #b25e00; background: #fff3cd; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .quest-progress-bar { width: 100%; height: 8px; background: #e5e5ea; border-radius: 999px; overflow: hidden; margin: 6px 0; }
+  .quest-progress-fill { height: 100%; background: var(--success); transition: width .3s; }
+  .shared-theme-item { border: 1px solid #ddd; border-radius: var(--radius); padding: 10px; margin-bottom: 8px; background: #fff; color: #222; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .shared-theme-actions { display: flex; gap: 5px; flex-shrink: 0; button { width: auto; margin: 0; padding: 6px 10px; font-size: 12px; } }
+
+  /* ショップ＆装飾バッジ用スタイル */
+  .user-title-badge { -webkit-text-fill-color: #1c1c1e; display: inline-block; background: linear-gradient(135deg, #ffd60a, #ff9500); color: #1c1c1e; font-size: 10px; font-weight: bold; padding: 1px 6px; border-radius: 999px; margin-left: 4px; vertical-align: middle; }
+  .name-gold { color: #d48806 !important; font-weight: bold !important; }
+  .name-rainbow { background: linear-gradient(90deg, #ff2d55, #ff9500, #34c759, #007aff, #af52de); -webkit-background-clip: text; color: transparent !important; font-weight: bold !important; }
+  .card.vip-frame { border: 2px solid #ff9500; box-shadow: 0 4px 12px rgba(255, 149, 0, 0.25); }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+  .shop-item-card { border: 1px solid #ddd; border-radius: 10px; padding: 12px; background: var(--card-bg); display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .shop-price-tag { display: inline-block; background: #fff3cd; color: #b25e00; font-weight: bold; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+
+  @media (max-width: 480px) {
+    header > div:first-child { display: none; }
+    header { justify-content: center; padding: 8px 6px; }
+    .modal-header-actions { gap: 3px; button { padding: 7px 6px; font-size: 11px; } }
+    .post-social-panel { max-height: 46%; }
+    .filter-row { gap: 5px; select { font-size: 14px; padding: 10px 6px; } }
+  }
+  @keyframes dopagakiHue { to { filter: hue-rotate(360deg); } }
+  @keyframes dopagakiBackground { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  body.dopagaki-mode {
+    background: linear-gradient(135deg,#ff00a8,#00e5ff,#a6ff00,#ff8c00,#8b00ff) !important; background-size: 600% 600% !important;
+    animation: dopagakiBackground 3s linear infinite, dopagakiHue 2s linear infinite;
+    .app-container { background: rgba(20,0,40,.82) !important; }
+    header, .file-upload-box, .card { border: 1px solid #ff00de !important; box-shadow: 0 0 12px #00eaff, 0 0 22px #ff00de !important; }
+  }
+  /* 壁紙(画像)CSSが打たれた時の既定値。:where で詳細度0なのでユーザーCSSが常に優先 */
+  :where(body.has-wallpaper) { background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed; }
+  .shop-mini-btn { width: auto !important; margin: 0 0 6px !important; padding: 4px 10px !important; font-size: 11px !important; }
+  .rank-row-sub { font-size: 12px; margin-top: 3px; }
+</style>
+<style id="user-custom-css"></style>
+<style id="protected-css">
+  /* ユーザーCSS(壁紙など)で上書きされないショップ装飾の保護スタイル */
+  html body #appContainer .name-gold,
+  html body #appContainer #html-card-grid .card .card-author.name-gold { color: #d48806 !important; font-weight: bold !important; }
+  html body #appContainer .name-custom,
+  html body #appContainer #html-card-grid .card .card-author.name-custom { color: var(--nc, #ff9500) !important; font-weight: bold !important; }
+  html body #appContainer .name-rainbow,
+  html body #appContainer #html-card-grid .card .card-author.name-rainbow {
+    background-image: linear-gradient(90deg, #ff2d55, #ff9500, #34c759, #007aff, #af52de) !important;
+    -webkit-background-clip: text !important; background-clip: text !important;
+    color: transparent !important; -webkit-text-fill-color: transparent !important; font-weight: bold !important;
+  }
+  html body #appContainer #html-card-grid .card.vip-frame { border: 2px solid #ff9500 !important; box-shadow: 0 4px 12px rgba(255,149,0,.25) !important; }
+  html body #appContainer #html-card-grid .card.frame-custom { border: 2px solid var(--fc, #ff9500) !important; box-shadow: 0 4px 12px color-mix(in srgb, var(--fc, #ff9500) 30%, transparent) !important; }
+  html body #appContainer .user-title-badge,
+  html body #appContainer #html-card-grid .card .card-author .user-title-badge { background: linear-gradient(135deg, #ffd60a, #ff9500) !important; color: #1c1c1e !important; -webkit-text-fill-color: #1c1c1e !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; font-weight: bold !important; }
+</style>
+</head>
+<body>
+
+<div id="toast-notification" class="toast-notification"></div>
+
+<div class="app-container" id="appContainer">
+  <div id="screen-initial" class="screen active">
+    <h1 style="text-align:center;margin:50px 0 30px;">HTML掲示板</h1>
+    <div style="margin:auto 0 50px;">
+      <button onclick="showScreen('screen-login')">ログイン</button>
+      <button onclick="showScreen('screen-signup')" class="btn-secondary">新規登録</button>
+    </div>
+  </div>
+
+  <div id="screen-login" class="screen">
+    <h2>ログイン</h2>
+    <input type="text" id="login-id" placeholder="ID">
+    <input type="password" id="login-pass" placeholder="パスワード">
+    <input type="email" id="login-email" placeholder="Gmail (〜@gmail.com)">
+    <div id="login-error" class="error-msg"></div>
+    <button onclick="handleLogin()">完了</button>
+    <button onclick="showScreen('screen-initial')" class="btn-secondary">戻る</button>
+  </div>
+
+  <div id="screen-signup" class="screen">
+    <h2>新規作成</h2>
+    <input type="text" id="signup-id" placeholder="ID">
+    <input type="password" id="signup-pass" placeholder="パスワード">
+    <input type="email" id="signup-email" placeholder="Gmail (〜@gmail.com)">
+    <div id="signup-error" class="error-msg"></div>
+    <button onclick="handleSignup()">完了</button>
+    <button onclick="showScreen('screen-initial')" class="btn-secondary">戻る</button>
+  </div>
+
+  <header id="main-header" style="display:none;">
+    <div style="font-weight:bold;">HTML掲示板</div>
+    <div class="nav-tabs">
+      <button onclick="showScreen('screen-home')">HTML入力</button>
+      <button onclick="showScreen('screen-shop')">🛒ショップ<span id="quest-dot-shop" class="badge-dot"></span></button>
+      <button onclick="showScreen('screen-news')">ニュース<span id="news-badge" class="badge-dot"></span></button>
+      <button onclick="showScreen('screen-mail')" title="メール" aria-label="メール">✉️</button>
+      <button onclick="showScreen('screen-ranking')" title="ランキング" aria-label="ランキング">🏆</button>
+      <button onclick="showScreen('screen-account')">アカウント<span id="quest-dot-account" class="badge-dot"></span></button>
+    </div>
+  </header>
+
+  <div id="screen-shop" class="screen">
+    <div style="display:flex;justify-content:flex-end;gap:6px;">
+      <button type="button" class="btn-secondary shop-mini-btn keep-enabled" onclick="openNotifModal()">🔔 通知履歴</button>
+      <button type="button" class="btn-secondary shop-mini-btn" onclick="openGiftModal()">🎁 ギフトコード</button>
+    </div>
+    <h2>🛒 コインショップ＆フリマ</h2>
+    <div class="user-info-banner">
+      <span>ステータス: <strong id="shop-coin-display">Lv.1 ｜ 🪙 0 ｜ ✨ 0 XP</strong></span>
+      <button type="button" class="btn-quest" onclick="openQuestModal()" style="width:auto;margin:0;padding:6px 12px;font-size:12px;">🎯 クエスト報酬</button>
+    </div>
+    <div class="quest-tabs">
+      <button type="button" id="stab-official" onclick="switchShopTab('official')">✨ 公式アイテム</button>
+      <button type="button" id="stab-market" class="btn-secondary" onclick="switchShopTab('market')">🏷️ みんなのフリマ</button>
+      <button type="button" id="stab-sell" class="btn-secondary" onclick="switchShopTab('sell')">💰 出品する</button>
+      <button type="button" id="stab-history" class="btn-secondary" onclick="switchShopTab('history')">📜 履歴</button>
+    </div>
+
+    <!-- 公式ショップ -->
+    <div id="shop-pane-official">
+      <p style="font-size:12px;color:#666;margin-bottom:8px;">購入すると投稿カードやユーザー名に特別な装飾を装備できます！</p>
+      <div id="official-shop-list" class="shop-grid"></div>
+      <div id="owned-deco-wrap" style="display:none;margin-top:16px;">
+        <h3 style="text-align:left;font-size:14px;margin-bottom:6px;">🎒 フリマで買った装飾</h3>
+        <div id="owned-deco-list" class="shop-grid"></div>
+      </div>
+    </div>
+
+    <!-- フリマ（ユーザー間売買） -->
+    <div id="shop-pane-market" style="display:none;">
+      <p style="font-size:12px;color:#666;margin-bottom:8px;">他のユーザーが作ったHTML作品やCSSテーマをコインで購入できます。購入すると自分の作品・テーマとして使えます！</p>
+      <input type="search" id="market-search" placeholder="🔎 商品名・説明・出品者を検索" oninput="renderShop()">
+      <div class="filter-row">
+        <select id="market-type-filter" onchange="renderShop()">
+          <option value="">すべての種類</option>
+          <option value="html">📄 HTML作品</option>
+          <option value="css">🎨 CSSテーマ</option>
+          <option value="title">🏅 称号</option>
+          <option value="nameColor">🌈 ネームカラー</option>
+          <option value="frame">🟧 投稿カード</option>
+        </select>
+        <select id="market-sort" onchange="renderShop()">
+          <option value="newest">新着順</option>
+          <option value="cheap">価格が安い順</option>
+          <option value="expensive">価格が高い順</option>
+          <option value="popular">人気順（売上数）</option>
+        </select>
+      </div>
+      <div id="market-shop-list" class="shop-grid" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- 購入・売上履歴 -->
+    <div id="shop-pane-history" style="display:none;">
+      <select id="hist-mode" onchange="renderShopHistory()">
+        <option value="buy">🛍️ 購入履歴</option>
+        <option value="sell">💰 売上履歴</option>
+      </select>
+      <div id="shop-history-summary" style="font-weight:bold;font-size:13px;margin-bottom:10px;"></div>
+      <div id="shop-history-list"></div>
+    </div>
+
+    <!-- 出品フォーム -->
+    <div id="shop-pane-sell" style="display:none;">
+      <div class="file-upload-box">
+        <h3 style="text-align:left;font-size:15px;margin-bottom:10px;">💰 商品をフリマに出品する</h3>
+        <label style="font-size:13px;font-weight:bold;">商品の種類</label>
+        <select id="sell-item-type" onchange="updateSellForm()">
+          <option value="html">📄 HTML作品・テンプレート</option>
+          <option value="css">🎨 カスタムCSSテーマ</option>
+          <option value="title">🏅 称号</option>
+          <option value="nameColor">🌈 ネームカラー</option>
+          <option value="frame">🟧 投稿カード（枠）</option>
+        </select>
+        <label style="font-size:13px;font-weight:bold;">商品名</label>
+        <input type="text" id="sell-item-title" placeholder="例: 超おしゃれなゲームUIテンプレート">
+        <label style="font-size:13px;font-weight:bold;">商品説明</label>
+        <input type="text" id="sell-item-desc" placeholder="例: コピペですぐ使える！レスポンシブ対応済み">
+        <label style="font-size:13px;font-weight:bold;">価格（コイン）</label>
+        <input type="number" id="sell-item-price" min="1" max="999999" placeholder="例: 50">
+        <label style="font-size:13px;font-weight:bold;">在庫数（空欄＝無制限）</label>
+        <input type="number" id="sell-item-stock" min="1" placeholder="空欄で無制限">
+        <div id="sell-deco-title" style="display:none;">
+          <label style="font-size:13px;font-weight:bold;">称号の文字（10文字まで）</label>
+          <input type="text" id="sell-deco-badge" maxlength="10" placeholder="例: 伝説の絵師">
+        </div>
+        <div id="sell-deco-color" style="display:none;">
+          <label style="font-size:13px;font-weight:bold;">色を選ぶ</label>
+          <input type="color" id="sell-deco-color-input" value="#ff9500" style="padding:4px;height:44px;">
+          <label id="sell-rainbow-row" style="display:none;align-items:center;font-size:13px;margin-bottom:12px;">
+            <input type="checkbox" id="sell-deco-rainbow" style="width:auto;margin:0 6px 0 0;"> 🌈 虹色にする（上の色より優先）
+          </label>
+        </div>
+        <p id="sell-deco-note" style="display:none;font-size:12px;color:#b25e00;margin:0 0 12px;">※称号・ネームカラー・投稿カードは 2000コイン以上で出品できます。売れても出品者に収益は入りません。</p>
+        <div id="sell-code-wrap">
+          <label style="font-size:13px;font-weight:bold;">販売するコード（購入者だけが取得・使用できます）</label>
+          <textarea id="sell-item-code" placeholder="ここにHTMLコードまたはCSSコードを入力..."></textarea>
+        </div>
+        <button type="button" class="btn-success" onclick="listMarketItem()">フリマに出品する</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-home" class="screen">
+    <div class="user-info-banner">
+      <span>ログイン中: <strong id="current-user-display"></strong></span>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span id="sync-status-badge" class="sync-status-badge sync-online">☁️ 同期済み</span>
+        <span class="wallet-pill" id="home-wallet-display">Lv.1 ｜ 🪙 0 ｜ ✨ 0 XP</span>
+      </div>
+    </div>
+
+    <div class="file-upload-box">
+      <label style="font-size:13px;font-weight:bold;" id="post-form-title-label">1. 表示タイトル</label>
+      <input type="text" id="html-title-input" placeholder="例: Webストレージ管理ツール">
+      <label style="font-size:13px;font-weight:bold;">カテゴリー（任意）</label>
+      <input type="text" id="html-category-input" placeholder="例: ツール、ゲーム、デザイン">
+      <label style="font-size:13px;font-weight:bold;">タグ（任意・カンマ区切り）</label>
+      <input type="text" id="html-tags-input" placeholder="例: iPhone,便利,HTML">
+      <label style="font-size:13px;font-weight:bold;">2. ファイルから読み込む（任意）</label>
+      <input type="file" id="html-file-input" class="file-input" accept=".html,.htm,.txt" onchange="handleFileSelect(event)">
+      <label style="font-size:13px;font-weight:bold;">3. コード直接入力（任意）</label>
+      <textarea id="html-code-input" placeholder="<iframe src='https://www.youtube.com/embed/...'></iframe>"></textarea>
+      <label style="font-size:13px;font-weight:bold;">4. パスワード（任意）</label>
+      <input type="password" id="html-password-input" placeholder="設定しない場合は空欄">
+      <label for="html-password-mode" style="font-size:13px;font-weight:bold;">パスワードが必要な操作</label>
+      <select id="html-password-mode">
+        <option value="both">閲覧・保存するとき</option>
+        <option value="saveOnly">保存するときのみ（閲覧は自由）</option>
+      </select>
+      <p style="font-size:11px;color:#666;margin:-6px 0 12px;">パスワードを空欄にすると、どちらの設定でもパスワードは不要です。</p>
+      <button id="post-submit-btn" onclick="addHtmlContent()">追加・投稿する</button>
+      <button id="post-cancel-edit-btn" onclick="cancelEditHtml()" class="btn-secondary" style="display:none;">編集をキャンセル</button>
+    </div>
+
+    <div class="post-filters">
+      <input type="search" id="post-search-input" placeholder="🔎 タイトル・投稿者・タグを検索" oninput="renderHome()">
+      <div class="filter-row">
+        <select id="post-category-filter" onchange="renderHome()"><option value="">すべてのカテゴリー</option></select>
+        <select id="post-sort-select" onchange="renderHome()">
+          <option value="newest">新着順</option>
+          <option value="views">閲覧数順（人気）</option>
+          <option value="likes">いいね順</option>
+          <option value="oldest">古い順</option>
+          <option value="title">タイトル順</option>
+        </select>
+      </div>
+    </div>
+    <div class="card-grid" id="html-card-grid"><div class="card admin-card" onclick="openAdminAuth()">かんり者</div></div>
+  </div>
+
+  <div id="screen-news" class="screen">
+    <h2>お知らせ・ニュース</h2>
+    <div class="card-grid" id="news-card-grid"></div>
+  </div>
+
+  <div id="screen-mail" class="screen">
+    <h2>内蔵メール</h2>
+    <div class="file-upload-box">
+      <label style="font-size:13px;font-weight:bold;">送信先ユーザー</label>
+      <select id="mail-recipient-select"><option value="">宛先を選択してください</option></select>
+      <label style="font-size:13px;font-weight:bold;">メッセージ本文</label>
+      <textarea id="mail-body-input" placeholder="メッセージを入力してください"></textarea>
+      <label style="font-size:13px;font-weight:bold;">🪙 コインを送る（任意）</label>
+      <input type="number" id="mail-coin-input" min="0" placeholder="0（コインを送らない場合は空欄）">
+      <p style="font-size:11px;color:#666;margin:-6px 0 10px;">コインだけ送る場合は、本文は空欄でもOKです。</p>
+      <button onclick="sendMail()">メールを送信する</button>
+    </div>
+    <h3>受信トレイ</h3>
+    <div id="mail-list" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="screen-ranking" class="screen">
+    <h2>🏆 ランキング</h2>
+    <select id="rank-sort" onchange="renderLeaderboard()">
+      <optgroup label="ユーザー">
+        <option value="level">レベル順</option>
+        <option value="time">累計ログイン時間順</option>
+        <option value="last">最終ログイン順</option>
+        <option value="uviews">作品の総閲覧数順</option>
+        <option value="ulikes">作品の総いいね数順</option>
+      </optgroup>
+      <optgroup label="投稿">
+        <option value="post_views">投稿 閲覧数順</option>
+        <option value="post_likes">投稿 いいね数順</option>
+      </optgroup>
+    </select>
+    <div id="leaderboard-list"></div>
+  </div>
+
+  <div id="screen-account" class="screen">
+    <h2>アカウント設定</h2>
+    <div class="file-upload-box" style="margin-bottom:20px;">
+      <div class="quest-summary-box">
+        <div><div style="font-size:11px;color:#aaa;">レベル</div><div class="quest-summary-val" id="account-level">Lv.1</div></div>
+        <div><div style="font-size:11px;color:#aaa;">所持コイン (MP3連携)</div><div class="quest-summary-val" id="account-coin">🪙 0</div></div>
+        <div><div style="font-size:11px;color:#aaa;">累計XP (MP3連携)</div><div class="quest-summary-val" id="account-xp">✨ 0</div></div>
+      </div>
+      <button type="button" class="btn-quest" onclick="openQuestModal()">🎯 クエスト（コイン＆XP獲得）</button>
+      <button type="button" class="btn-secondary keep-enabled" onclick="openNotifModal()">🔔 通知履歴</button>
+      <p style="font-size:11px;color:#666;text-align:center;margin:0;">※アカウントごとにFirebaseへ保存＆オフライン時はローカル保存してオンライン復帰時に自動同期します。</p>
+    </div>
+
+    <div style="margin-bottom:25px;">
+      <p>現在のID: <strong id="account-current-id"></strong></p>
+      <input type="text" id="new-id-input" placeholder="新しいID" style="margin-top:10px;">
+      <button onclick="changeUserId()">IDを変更する</button>
+    </div>
+
+    <div class="file-upload-box" style="margin-bottom:25px;">
+      <h3 style="margin-bottom:10px;text-align:left;font-size:15px;">🎨 デザインカスタマイズ & テーマ共有 (CSS)</h3>
+      <p style="font-size:12px;color:#666;margin-bottom:10px;">OSのダークモード自動連動や、作ったCSSをみんなに公開・適用できます。</p>
+      <label style="font-size:12px;font-weight:bold;display:block;margin-bottom:5px;">サンプルテーマ（ワンタップで適用）:</label>
+      <div class="sample-btn-group">
+        <button type="button" class="btn-secondary" onclick="applyCssSample('system')">🖥️ システム連動</button>
+        <button type="button" class="btn-secondary" onclick="applyCssSample('dark')">🌙 ダーク</button>
+        <button type="button" class="btn-secondary" onclick="applyCssSample('pink')">🌸 サクラ</button>
+        <button type="button" class="btn-secondary" onclick="applyCssSample('cyber')">⚡ サイバー</button>
+        <button type="button" class="btn-secondary" onclick="applyCssSample('dopagaki')">🌈 ドパガキ</button>
+        <button type="button" class="btn-danger" onclick="applyCssSample('reset')">🔄 リセット</button>
+      </div>
+      <textarea id="custom-css-input" style="height:120px;font-size:13px;" placeholder="ここにCSSを入力..."></textarea>
+      <button onclick="saveCustomCss()">CSSを適用して保存</button>
+
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid #ccc;">
+        <label style="font-size:12px;font-weight:bold;display:block;margin-bottom:6px;">🌐 このCSSをテーマとしてみんなに共有する:</label>
+        <input type="text" id="share-theme-name" placeholder="テーマ名（例: ネオンブルー風テーマ）" style="margin-bottom:8px;">
+        <button type="button" class="btn-success" onclick="shareCustomTheme()">テーマを投稿・共有する</button>
+      </div>
+
+      <div style="margin-top:14px;">
+        <label style="font-size:12px;font-weight:bold;display:block;margin-bottom:8px;">✨ みんなの共有CSSテーマ一覧:</label>
+        <div id="shared-themes-list"></div>
+      </div>
+    </div>
+
+    <button onclick="handleLogout()" class="btn-danger" style="margin-top:auto;">ログアウトする</button>
+  </div>
+
+  <div id="screen-admin" class="screen">
+    <h2>管理者画面</h2>
+    <div id="admin-auth">
+      <p style="margin-bottom:10px;">パスワードを入力してください：</p>
+      <input type="password" id="admin-pass" placeholder="パスワード">
+      <button onclick="checkAdminPass()">認証</button>
+      <button onclick="showScreen('screen-home')" class="btn-secondary">戻る</button>
+    </div>
+
+    <div id="admin-content" style="display:none;">
+      <div class="admin-menu">
+        <button onclick="showAdminTab('block')">ユーザー管理</button>
+        <button onclick="showAdminTab('edit')" class="btn-secondary">HTML編集</button>
+        <button onclick="showAdminTab('news')" class="btn-secondary">ニュース投稿</button>
+        <button onclick="showAdminTab('comments')" class="btn-secondary">コメント管理</button>
+        <button onclick="showAdminTab('quests')" class="btn-secondary">クエスト管理</button>
+        <button onclick="showAdminTab('gifts')" class="btn-secondary">ギフトコード</button>
+        <button onclick="showAdminTab('mails')" class="btn-secondary">メール履歴</button>
+        <button onclick="showAdminTab('market')" class="btn-secondary">出品管理</button>
+      </div>
+      <div id="admin-tab-quests" style="display:none;">
+        <h3>オリジナルクエスト管理</h3>
+        <div class="file-upload-box">
+          <input id="cq-title" placeholder="クエスト名">
+          <select id="cq-cat"><option value="daily">デイリー</option><option value="total">累計</option></select>
+          <input id="cq-type" placeholder="条件キー（例: login / post / view）">
+          <input id="cq-target" type="number" min="1" placeholder="目標数">
+          <input id="cq-coin" type="number" min="0" placeholder="報酬コイン">
+          <input id="cq-xp" type="number" min="0" placeholder="報酬XP">
+          <button onclick="createCustomQuest()">クエストを追加</button>
+        </div><div id="admin-custom-quests"></div>
+      </div>
+      <div id="admin-tab-gifts" style="display:none;">
+        <h3>ギフトコード発行</h3>
+        <input id="gift-code-new" placeholder="合言葉（コード）">
+        <input id="gift-coin-new" type="number" min="1" placeholder="報酬コイン数">
+        <input id="gift-limit-new" type="number" min="1" value="1" placeholder="利用可能回数">
+        <button onclick="createGiftCode()">ギフトコードを発行</button><div id="admin-gift-list"></div>
+      </div>
+      <div id="admin-tab-mails" style="display:none;">
+        <h3>メール履歴（誰が誰に送ったか）</h3>
+        <p style="font-size:13px;color:#666;margin-bottom:12px;">全ユーザーのメールを確認・削除できます。削除しても送金済みのコインは戻りません。</p>
+        <div id="admin-mail-list"></div>
+      </div>
+      <div id="admin-tab-market" style="display:none;">
+        <h3>フリマ出品管理</h3>
+        <p style="font-size:13px;color:#666;margin-bottom:12px;">誰の出品でも削除できます。編集できるのは「種類・商品名・価格」のみです。</p>
+        <div id="admin-market-list"></div>
+      </div>
+      <div id="admin-tab-comments" style="display:none;">
+        <h3>コメント管理</h3>
+        <p style="font-size:13px;color:#666;margin-bottom:12px;">問題のあるコメントだけを選んで削除できます。削除は取り消せません。</p>
+        <div id="admin-comment-list"></div>
+      </div>
+      <div id="admin-tab-block"><h3>登録ユーザー一覧</h3><div id="admin-user-list"></div></div>
+      <div id="admin-tab-edit" style="display:none;"><h3>HTMLリスト編集</h3><div id="admin-html-list"></div></div>
+      <div id="admin-tab-news" style="display:none;">
+        <h3>ニュースの新規投稿</h3>
+        <div class="file-upload-box">
+          <label style="font-size:13px;font-weight:bold;">ニュースタイトル</label>
+          <input type="text" id="admin-news-title" placeholder="例: システムメンテナンスのお知らせ">
+          <label style="font-size:13px;font-weight:bold;">本文</label>
+          <textarea id="admin-news-body" placeholder="お知らせの詳細を入力してください"></textarea>
+          <label style="font-size:13px;font-weight:bold;">関連リンクURL（任意）</label>
+          <input type="url" id="admin-news-link" placeholder="https://example.com">
+          <button onclick="addNewsContent()">ニュースを配信する</button>
+        </div>
+        <h3 style="margin-top:20px;">配信中のニュース一覧</h3>
+        <div id="admin-news-list"></div>
+      </div>
+      <button onclick="showScreen('screen-home')" class="btn-secondary" style="margin-top:30px;">ホームへ戻る</button>
+    </div>
+  </div>
+
+  <div id="screen-blocked" class="screen">
+    <div class="blocked-box">
+      <h2 style="color:var(--danger);margin-bottom:10px;">利用が制限されています</h2>
+      <p style="font-size:14px;color:#666;">管理者によってアカウントが一時的にブロックされています。</p>
+      <div style="margin-top:20px;font-weight:bold;font-size:14px;">解除までの残り時間：</div>
+      <div id="blocked-timer-display" class="timer-display">計算中...</div>
+      <button onclick="handleLogout()" class="btn-secondary" style="margin-top:10px;">ログアウトする</button>
+    </div>
+  </div>
+
+  <!-- モーダル群 -->
+  <div id="view-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div id="ai-notice" class="ai-notice">🤖 AI検知: 埋め込み・動画を検出したため、フル画面表示に切り替えました</div>
+      <div class="modal-header">
+        <h3 id="modal-title">HTMLプレビュー</h3>
+        <div class="modal-header-actions">
+          <button id="modal-viewport-btn" class="modal-compact-action" type="button" onclick="togglePreviewViewport()" title="スマホ/PC画面の切り替え" aria-label="スマホ画面とPC画面を切り替え">📱</button>
+          <button id="modal-like-btn" class="modal-compact-action" type="button" onclick="togglePostLike()">♡ <span id="modal-like-count">0</span></button>
+          <button id="modal-comment-toggle" class="modal-compact-action" type="button" onclick="toggleCommentPanel()">💬 コメント</button>
+          <button id="modal-dl-btn">📥 保存</button>
+          <button onclick="closeModal()" class="btn-secondary">閉じる</button>
+        </div>
+      </div>
+      <div id="modal-viewport-wrap" class="modal-viewport-wrap">
+        <iframe id="modal-iframe" class="modal-body" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; camera; microphone; geolocation; pointer-lock" allowfullscreen></iframe>
+      </div>
+      <section id="post-social-panel" class="post-social-panel" aria-label="コメント" style="display:none">
+        <div class="comment-panel-header">
+          <strong>コメント</strong>
+          <button type="button" class="comment-panel-close" onclick="toggleCommentPanel(false)" aria-label="コメントを閉じる">✕</button>
+        </div>
+        <div id="post-comments-list" class="post-comments-list" aria-live="polite"></div>
+        <div class="comment-entry">
+          <input type="text" id="post-comment-input" maxlength="500" placeholder="コメントを書く" onkeydown="if(event.key==='Enter'){event.preventDefault();submitPostComment();}">
+          <button type="button" id="post-comment-submit" onclick="submitPostComment()">送信</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="notif-modal" class="modal-overlay">
+    <div class="dialog-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">🔔 通知履歴</h3>
+        <button type="button" class="btn-secondary" style="width:auto;margin:0;padding:6px 12px;font-size:13px;" onclick="closeNotifModal()">閉じる</button>
+      </div>
+      <div id="notif-list"></div>
+      <button type="button" class="btn-danger" style="margin-top:10px;" onclick="clearNotifHistory()">履歴を消す</button>
+    </div>
+  </div>
+
+  <div id="gift-modal" class="modal-overlay">
+    <div class="dialog-card">
+      <h3>🎁 ギフトコード</h3>
+      <input type="text" id="gift-code-input" placeholder="コードを入力" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();redeemGiftCode();}">
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn-secondary" onclick="closeGiftModal()">閉じる</button>
+        <button type="button" class="btn-success" onclick="redeemGiftCode()">受け取る</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="market-edit-modal" class="modal-overlay">
+    <div class="dialog-card">
+      <h3 id="me-heading">出品を編集</h3>
+      <div class="me-admin-only">
+        <label style="font-size:13px;font-weight:bold;">商品の種類</label>
+        <select id="me-type">
+          <option value="html">📄 HTML作品</option>
+          <option value="css">🎨 CSSテーマ</option>
+          <option value="title">🏅 称号</option>
+          <option value="nameColor">🌈 ネームカラー</option>
+          <option value="frame">🟧 投稿カード</option>
+        </select>
+        <label style="font-size:13px;font-weight:bold;">商品名</label>
+        <input type="text" id="me-title">
+      </div>
+      <div class="me-seller-only">
+        <label style="font-size:13px;font-weight:bold;">商品説明</label>
+        <input type="text" id="me-desc">
+      </div>
+      <label style="font-size:13px;font-weight:bold;">価格（コイン）</label>
+      <input type="number" id="me-price" min="1">
+      <div class="me-seller-only">
+        <label style="font-size:13px;font-weight:bold;">在庫数（空欄＝無制限 / 0＝売り切れ）</label>
+        <input type="number" id="me-stock" min="0">
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn-secondary" onclick="closeMarketEdit()">キャンセル</button>
+        <button type="button" class="btn-success" onclick="saveMarketEdit()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="oversize-modal" class="modal-overlay">
+    <div class="dialog-card">
+      <h3 style="color:var(--danger);margin-bottom:10px;">⚠️ データ容量オーバー</h3>
+      <p id="oversize-msg" style="font-size:14px;line-height:1.6;margin-bottom:16px;"></p>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn-secondary" onclick="closeOversizeModal()">やめる</button>
+        <button type="button" class="btn-success" onclick="openOversizePreview()">開く（自分だけプレビュー）</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="quest-modal" class="modal-overlay">
+    <div class="dialog-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">🎯 掲示板クエスト</h3>
+        <button type="button" class="btn-secondary" style="width:auto;margin:0;padding:6px 12px;font-size:13px;" onclick="closeQuestModal()">閉じる</button>
+      </div>
+      <div class="quest-summary-box">
+        <div><div style="font-size:11px;color:#aaa;">レベル</div><div class="quest-summary-val" id="modal-quest-level">Lv.1</div></div>
+        <div><div style="font-size:11px;color:#aaa;">所持コイン</div><div class="quest-summary-val" id="modal-quest-coin">🪙 0</div></div>
+        <div><div style="font-size:11px;color:#aaa;">XP</div><div class="quest-summary-val" id="modal-quest-xp">✨ 0</div></div>
+      </div>
+      <div class="quest-tabs">
+        <button type="button" id="qtab-daily" onclick="switchQuestTab('daily')">📅 デイリークエスト</button>
+        <button type="button" id="qtab-total" class="btn-secondary" onclick="switchQuestTab('total')">🏆 実績（累計）</button>
+        <button type="button" id="qtab-mp3" class="btn-secondary" onclick="switchQuestTab('mp3')">🎵 ドパミュMP3</button>
+      </div>
+      <button type="button" id="claim-all-btn" class="btn-success" onclick="claimAllQuests()">🎁 まとめて受け取る</button>
+      <div id="quest-list-container"></div>
+    </div>
+  </div>
+
+  <div id="news-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="news-modal-title">ニュース詳細</h3>
+        <div class="modal-header-actions"><button onclick="closeNewsModal()" class="btn-secondary">閉じる</button></div>
+      </div>
+      <div class="modal-body news-modal-body">
+        <div id="news-modal-date" class="news-date"></div>
+        <div id="news-modal-body" class="news-text"></div>
+        <div id="news-modal-link-box"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+  import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, orderBy, increment, getDocs, where, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+
+  const db = getFirestore(initializeApp({
+    apiKey: "AIzaSyCyVJFmFkJYv_4PKfhjceAUp46UuKlinyk",
+    authDomain: "html-8681d.firebaseapp.com",
+    projectId: "html-8681d",
+    storageBucket: "html-8681d.firebasestorage.app",
+    messagingSenderId: "859458888743",
+    appId: "1:859458888743:web:7862cb0939da943003da02",
+    measurementId: "G-D3WYTNM7PC"
+  }));
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let users = [], htmlList = [], newsList = [], mailList = [], sharedThemes = [], marketItems = [];
+  let currentUser = localStorage.getItem('app_current_user') || null;
+  let editingDocId = null, timerInterval = null, activeSocialPostId = null, pendingOversizeData = null;
+  let isFirstHtmlLoad = true, isFirstMailLoad = true, isMobileViewport = false, activeQuestTab = 'daily', activeShopTab = 'official';
+  let lastNewsTime = Number(localStorage.getItem('last_news_time')) || 0;
+
+  // 公式ショップアイテム定義
+  const OFFICIAL_SHOP_ITEMS = [
+    { id: 'title_novice', cat: 'title', name: '称号【期待の新星】', desc: '名前の横に「期待の新星」バッジを表示', price: 30, badge: '期待の新星' },
+    { id: 'title_pro', cat: 'title', name: '称号【HTML職人】', desc: '名前の横に「HTML職人」バッジを表示', price: 150, badge: 'HTML職人' },
+    { id: 'title_god', cat: 'title', name: '称号【コードの創造神】', desc: '名前の横に「創造神」バッジを表示', price: 1000, badge: '創造神' },
+    { id: 'color_gold', cat: 'nameColor', name: 'ネームカラー【ゴールド】', desc: '投稿者名が豪華な金色になります', price: 200, cssClass: 'name-gold' },
+    { id: 'color_rainbow', cat: 'nameColor', name: 'ネームカラー【ゲーミング虹色】', desc: '投稿者名が虹色のグラデーションになります', price: 500, cssClass: 'name-rainbow' },
+    { id: 'frame_vip', cat: 'frame', name: '投稿カード【VIPオレンジ枠】', desc: '自分の投稿カードが輝くVIP枠になります', price: 300 }
+  ];
+
+  const auth = getAuth();
+  // 管理ツールから追加・価格変更された公式アイテムを反映（Firestore: officialItems）
+  const BASE_OFFICIAL_ITEMS = OFFICIAL_SHOP_ITEMS.map(x => ({ ...x }));
+  onSnapshot(collection(db, 'officialItems'), snap => {
+    const ex = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+    const ov = Object.fromEntries(ex.filter(x => x.override).map(x => [x.baseId, x]));
+    OFFICIAL_SHOP_ITEMS.length = 0;
+    BASE_OFFICIAL_ITEMS.forEach(b => { const o = ov[b.id]; OFFICIAL_SHOP_ITEMS.push(o && Math.floor(+o.price) >= 1 ? { ...b, price: Math.floor(+o.price) } : { ...b }); });
+    ex.filter(x => !x.override && ['title', 'nameColor', 'frame'].includes(x.cat) && Math.floor(+x.price) >= 1)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+      .forEach(x => OFFICIAL_SHOP_ITEMS.push({ id: 'o_' + x.docId, cat: x.cat, name: String(x.name || '').slice(0, 60), desc: String(x.desc || ''), price: Math.floor(+x.price), badge: x.cat === 'title' ? String(x.badge || x.name || '').slice(0, 10) : undefined, color: x.cat === 'title' ? undefined : (x.color === 'rainbow' && x.cat === 'nameColor' ? 'rainbow' : (/^#[0-9a-fA-F]{6}$/.test(String(x.color || '')) ? x.color : '#ff9500')) }));
+    try { renderShop(); renderHome(); } catch {}
+  }, () => {});
+
+  // ---- フリマ装飾（称号・ネームカラー・投稿カード）共通ヘルパー ----
+  const DECO_TYPES = ['title', 'nameColor', 'frame'];
+  const DECO_MIN_PRICE = 2000;
+  const isDeco = ty => DECO_TYPES.includes(ty);
+  const MARKET_TYPE_LABEL = { html: '📄 HTML作品', css: '🎨 CSSテーマ', title: '🏅 称号', nameColor: '🌈 ネームカラー', frame: '🟧 投稿カード' };
+  const safeColor = c => /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : '#ff9500';
+  const resolveEquipped = (qd, cat) => {
+    const id = qd?.equipped?.[cat];
+    if (!id) return null;
+    return OFFICIAL_SHOP_ITEMS.find(x => x.id === id) || qd.ownedDeco?.[id] || null;
+  };
+  const frameClassOf = o => !o ? '' : o.id === 'frame_vip' ? 'vip-frame' : o.color ? 'frame-custom' : '';
+  const nameDecoAttrs = o => {
+    if (!o) return { cls: '', style: '' };
+    if (o.cssClass) return { cls: o.cssClass, style: '' };
+    if (o.color === 'rainbow') return { cls: 'name-rainbow', style: '' };
+    if (o.color) return { cls: 'name-custom', style: `--nc:${safeColor(o.color)}` };
+    return { cls: '', style: '' };
+  };
+  const decoPreviewHtml = o => {
+    if (!o) return '';
+    if (o.cat === 'title') return `<span class="user-title-badge" style="margin-left:0;">${esc(o.badge || '')}</span>`;
+    if (o.cat === 'nameColor') { const a = nameDecoAttrs(o); return `<span class="${a.cls}" style="${a.style};font-size:13px;">サンプルネーム</span>`; }
+    if (o.cat === 'frame') return `<div style="border:2px solid ${safeColor(o.color)};border-radius:8px;padding:6px;font-size:11px;text-align:center;">投稿カードの枠</div>`;
+    return '';
+  };
+  const snapshotDeco = item => {
+    const o = { cat: item.type, name: String(item.title || '装飾').slice(0, 60) };
+    if (item.type === 'title') o.badge = String(item.deco?.badge || item.title || '').slice(0, 10);
+    else o.color = item.deco?.color === 'rainbow' ? 'rainbow' : safeColor(item.deco?.color);
+    return o;
+  };
+  const defaultDeco = (ty, title) => ty === 'title' ? { badge: String(title || '称号').slice(0, 10) } : { color: '#ff9500' };
+  const userDecoHtml = uid => {
+    const u = users.find(x => x.id === uid);
+    const qd = uid === currentUser ? getLocalQuest(currentUser) : u?.questData;
+    const ttl = resolveEquipped(qd, 'title'), nd = nameDecoAttrs(resolveEquipped(qd, 'nameColor'));
+    return `<span class="${nd.cls}" style="${nd.style}">${esc(uid)}</span>${ttl ? `<span class="user-title-badge">${esc(ttl.badge)}</span>` : ''}`;
+  };
+  let marketLogs = [];
+  const logMarketTx = (item, revenue, self = false) => addDoc(collection(db, 'marketLogs'), {
+    buyer: currentUser, seller: item.seller, itemTitle: item.title, itemType: item.type, price: item.price, revenue, self, createdAt: Date.now()
+  }).catch(() => {});
+  let marketEditCtx = null;
+  let aiNoticeTimer = null;
+
+  // クエスト定義を圧縮配列から動的生成 [cat, id, title, type, target, xp, coin]
+  const QUEST_SPECS = [
+    ['daily','d_login_1','デイリーログイン：今日も掲示板を開く','login',1,20,10],
+    ['daily','d_view_1','ちょっと見学：作品を1回閲覧する','view',1,10,5],
+    ['daily','d_view_3','作品巡り：作品を3回閲覧する','view',3,20,10],
+    ['daily','d_view_5','熱心な読者：作品を5回閲覧する','view',5,30,15],
+    ['daily','d_view_10','掲示板マニア：作品を10回閲覧する','view',10,50,25],
+    ['daily','d_view_20','情報の鬼：作品を20回閲覧する','view',20,100,50],
+    ['daily','d_like_1','ナイス！：作品に1回いいねする','like',1,10,5],
+    ['daily','d_like_3','応援団：作品に3回いいねする','like',3,25,15],
+    ['daily','d_like_5','愛を込めて：作品に5回いいねする','like',5,40,20],
+    ['daily','d_like_10','みんなのファン：作品に10回いいねする','like',10,80,40],
+    ['daily','d_comm_1','ひとこと感想：コメントを1回送信する','comment',1,35,20],
+    ['daily','d_comm_3','おしゃべり：コメントを3回送信する','comment',3,60,35],
+    ['daily','d_comm_5','盛り上げ役：コメントを5回送信する','comment',5,100,50],
+    ['daily','d_post_1','今日の制作：HTML作品を1つ投稿する','post',1,60,35],
+    ['daily','d_post_2','絶好調：HTML作品を2つ投稿する','post',2,120,60],
+    ['daily','d_theme_1','日替わりコーデ：CSSテーマを共有する','theme',1,80,40],
+    ['total','t_login_1','はじまりの一歩：初めてログインする','login',1,50,30],
+    ['total','t_login_10','顔なじみ：累計10回ログインする','login',10,150,100],
+    ['total','t_login_50','常連さん：累計50回ログインする','login',50,500,300],
+    ['total','t_login_100','掲示板の住人：累計100回ログインする','login',100,1200,800],
+    ['total','t_login_300','ベテラン：累計300回ログインする','login',300,3500,2000],
+    ['total','t_login_500','マスター：累計500回ログインする','login',500,6000,4000],
+    ['total','t_login_1000','伝説の住人：累計1000回ログインする','login',1000,15000,10000],
+    ['total','t_view_1','初見さん：作品を初めて閲覧する','view',1,30,20],
+    ['total','t_view_10','好奇心：作品を累計10回閲覧する','view',10,100,60],
+    ['total','t_view_50','情報収集：作品を累計50回閲覧する','view',50,300,200],
+    ['total','t_view_100','ウォッチャー：作品を累計100回閲覧する','view',100,600,400],
+    ['total','t_view_300','目利き：作品を累計300回閲覧する','view',300,1500,1000],
+    ['total','t_view_500','鑑定士：作品を累計500回閲覧する','view',500,2500,1500],
+    ['total','t_view_1000','千のコード：作品を累計1000回閲覧する','view',1000,5000,3500],
+    ['total','t_view_3000','万物を見通す目：作品を累計3000回閲覧する','view',3000,12000,8000],
+    ['total','t_view_5000','歩く図書館：作品を累計5000回閲覧する','view',5000,25000,15000],
+    ['total','t_view_10000','全知の賢者：作品を累計10000回閲覧する','view',10000,50000,30000],
+    ['total','t_like_1','初いいね！：初めていいねを送る','like',1,30,20],
+    ['total','t_like_5','応援の始まり：いいねを累計5回送る','like',5,80,50],
+    ['total','t_like_10','サポーター：いいねを累計10回送る','like',10,150,100],
+    ['total','t_like_50','チアリーダー：いいねを累計50回送る','like',50,500,300],
+    ['total','t_like_100','愛の伝道師：いいねを累計100回送る','like',100,1200,800],
+    ['total','t_like_300','博愛主義：いいねを累計300回送る','like',300,3000,2000],
+    ['total','t_like_500','みんなの味方：いいねを累計500回送る','like',500,5000,3500],
+    ['total','t_like_1000','いいねの神様：いいねを累計1000回送る','like',1000,12000,8000],
+    ['total','t_like_3000','無限の愛：いいねを累計3000回送る','like',3000,30000,20000],
+    ['total','t_like_5000','愛そのもの：いいねを累計5000回送る','like',5000,60000,40000],
+    ['total','t_comm_1','初コメント：初めてコメントを送信する','comment',1,50,30],
+    ['total','t_comm_5','交流の輪：コメントを累計5回送信する','comment',5,150,100],
+    ['total','t_comm_10','話し好き：コメントを累計10回送信する','comment',10,300,200],
+    ['total','t_comm_50','コミュニケーション上手：コメントを累計50回送信する','comment',50,1200,800],
+    ['total','t_comm_100','名評論家：コメントを累計100回送信する','comment',100,2500,1500],
+    ['total','t_comm_300','トークマスター：コメントを累計300回送信する','comment',300,6000,4000],
+    ['total','t_comm_500','オピニオンリーダー：コメントを累計500回送信する','comment',500,10000,7000],
+    ['total','t_comm_1000','言葉の魔術師：コメントを累計1000回送信する','comment',1000,25000,15000],
+    ['total','t_comm_3000','伝承者：コメントを累計3000回送信する','comment',3000,60000,40000],
+    ['total','t_post_1','初投稿！：HTML作品を1つ投稿する','post',1,100,60],
+    ['total','t_post_3','クリエイターの卵：作品を累計3つ投稿する','post',3,250,150],
+    ['total','t_post_5','常連クリエイター：作品を累計5つ投稿する','post',5,450,300],
+    ['total','t_post_10','職人：作品を累計10個投稿する','post',10,1000,700],
+    ['total','t_post_30','名工：作品を累計30個投稿する','post',30,3500,2500],
+    ['total','t_post_50','達人：作品を累計50個投稿する','post',50,6000,4000],
+    ['total','t_post_100','匠：作品を累計100個投稿する','post',100,15000,10000],
+    ['total','t_post_300','神業：作品を累計300個投稿する','post',300,40000,25000],
+    ['total','t_post_500','人間国宝：作品を累計500個投稿する','post',500,80000,50000],
+    ['total','t_post_1000','創造神：作品を累計1000個投稿する','post',1000,200000,100000],
+    ['total','t_theme_1','デザイナーデビュー：テーマを1回共有する','theme',1,150,100],
+    ['total','t_theme_3','スタイリスト：テーマを累計3回共有する','theme',3,400,250],
+    ['total','t_theme_5','トレンドセッター：テーマを累計5回共有する','theme',5,800,500],
+    ['total','t_theme_10','ファッションリーダー：テーマを累計10回共有する','theme',10,2000,1200],
+    ['total','t_theme_30','トップデザイナー：テーマを累計30回共有する','theme',30,6000,4000],
+    ['total','t_theme_50','ブランド創設者：テーマを累計50回共有する','theme',50,12000,8000],
+    ['total','t_theme_100','美の神髄：テーマを累計100回共有する','theme',100,30000,20000]
+  ];
+  const BBS_QUESTS = QUEST_SPECS.map(([cat, id, title, type, target, xp, coin]) => ({ cat, id, title, type, target, xp, coin }));
+
+  const WALLET_KEY = 'dopamyu-quest-v1';
+  const CACHE_PREFIX = 'bbs_account_quest_cache_';
+  const todayStr = () => new Date().toLocaleDateString('sv-SE');
+  const emptyCounts = () => ({ login: 0, post: 0, view: 0, like: 0, comment: 0, theme: 0 });
+  const defaultQuestData = () => ({ xp: 0, coin: 0, earned: 0, spent: 0, dailyDate: todayStr(), dailyCounts: emptyCounts(), dailyClaimed: [], totalCounts: emptyCounts(), totalClaimed: [], ownedItems: [], ownedDeco: {}, equipped: {}, updatedAt: 0, dirty: false });
+
+  const normalizeQuestData = d => {
+    const today = todayStr();
+    if (d.dailyDate !== today) Object.assign(d, { dailyDate: today, dailyCounts: emptyCounts(), dailyClaimed: [] });
+    d.dailyCounts = { ...emptyCounts(), ...d.dailyCounts };
+    d.totalCounts = { ...emptyCounts(), ...d.totalCounts };
+    d.dailyClaimed ??= [];
+    d.totalClaimed ??= [];
+    d.ownedItems ??= [];
+    d.equipped ??= {};
+    d.ownedDeco ??= {};
+    return d;
+  };
+
+  const getLocalQuest = uid => {
+    if (!uid) return defaultQuestData();
+    try { return normalizeQuestData({ ...defaultQuestData(), ...JSON.parse(localStorage.getItem(CACHE_PREFIX + uid) || '{}') }); }
+    catch { return defaultQuestData(); }
+  };
+
+  const syncDopamyuWallet = (data, histEntry = null) => {
+    let w = { v: 1, xp: 0, coin: 0, earned: 0, spent: 0, hist: [] };
+    try { w = { ...w, ...JSON.parse(localStorage.getItem(WALLET_KEY) || '{}') }; } catch {}
+    Object.assign(w, { xp: data.xp || 0, coin: data.coin || 0, earned: Math.max(w.earned || 0, data.earned || 0), spent: Math.max(w.spent || 0, data.spent || 0) });
+    if (histEntry) w.hist = [histEntry, ...(w.hist ?? [])].slice(0, 100);
+    localStorage.setItem(WALLET_KEY, JSON.stringify(w));
+  };
+
+  const updateSyncBadge = (online, dirty) => {
+    const b = $('sync-status-badge');
+    if (!b) return;
+    b.className = `sync-status-badge ${online && !dirty ? 'sync-online' : 'sync-offline'}`;
+    b.textContent = !online ? '📴 オフライン保存中' : dirty ? '🔄 同期待ち...' : '☁️ Firebase同期済み';
+  };
+
+  const calcLevel = xp => Math.floor((xp || 0) / 100) + 1;
+
+  const updateWalletDisplays = () => {
+    const d = getLocalQuest(currentUser), lv = calcLevel(d.xp);
+    if ($('home-wallet-display')) $('home-wallet-display').textContent = `Lv.${lv} ｜ 🪙 ${d.coin} ｜ ✨ ${d.xp} XP`;
+    if ($('shop-coin-display')) $('shop-coin-display').textContent = `Lv.${lv} ｜ 🪙 ${d.coin} ｜ ✨ ${d.xp} XP`;
+    [['account-level', `Lv.${lv}`], ['account-coin', `🪙 ${d.coin}`], ['account-xp', `✨ ${d.xp}`],
+     ['modal-quest-level', `Lv.${lv}`], ['modal-quest-coin', `🪙 ${d.coin}`], ['modal-quest-xp', `✨ ${d.xp}`]]
+      .forEach(([id, txt]) => { if ($(id)) $(id).textContent = txt; });
+    try { updateQuestBadges(); } catch {}
+  };
+
+  async function saveQuestData(data, histEntry = null) {
+    if (!currentUser) return;
+    normalizeQuestData(data).updatedAt = Date.now();
+    localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify(data));
+    syncDopamyuWallet(data, histEntry);
+    updateWalletDisplays();
+
+    const u = users.find(x => x.id === currentUser);
+    if (navigator.onLine && u) {
+      try {
+        const clean = { ...data, dirty: false };
+        const patch = { questData: clean };
+        if (u.mp3Data?.Q) patch.mp3Data = { ...u.mp3Data, Q: { ...u.mp3Data.Q, xp: clean.xp || 0, coin: clean.coin || 0, earned: clean.earned || 0, spent: clean.spent || 0, updatedAt: Date.now() } };
+        await updateDoc(doc(db, 'users', u.docId), patch);
+        localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify(clean));
+        return updateSyncBadge(true, false);
+      } catch {}
+    }
+    data.dirty = true;
+    localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify(data));
+    updateSyncBadge(navigator.onLine, true);
+  }
+
+  async function flushOfflineQuestData() {
+    const local = getLocalQuest(currentUser);
+    const u = users.find(x => x.id === currentUser);
+    if (!currentUser || !navigator.onLine || !u) return updateSyncBadge(navigator.onLine, local.dirty);
+
+    const remote = u.questData ? normalizeQuestData({ ...u.questData }) : null;
+    if (local.dirty || !remote || local.updatedAt > (remote.updatedAt || 0)) {
+      const merged = normalizeQuestData({
+        ...local,
+        xp: Math.max(local.xp || 0, remote?.xp || 0),
+        coin: Math.max(local.coin || 0, remote?.coin || 0),
+        earned: Math.max(local.earned || 0, remote?.earned || 0),
+        spent: Math.max(local.spent || 0, remote?.spent || 0),
+        dirty: false
+      });
+      try {
+        await updateDoc(doc(db, 'users', u.docId), { questData: merged });
+        localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify(merged));
+        syncDopamyuWallet(merged);
+        updateSyncBadge(true, false);
+        updateWalletDisplays();
+      } catch { updateSyncBadge(false, true); }
+    } else if (remote) {
+      localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify({ ...remote, dirty: false }));
+      syncDopamyuWallet(remote);
+      updateSyncBadge(true, false);
+      updateWalletDisplays();
+    }
+  }
+
+  window.addEventListener('storage', e => {
+    if (e.key === WALLET_KEY && e.newValue && currentUser) {
+      try {
+        const w = JSON.parse(e.newValue), d = getLocalQuest(currentUser);
+        if (w.xp !== d.xp || w.coin !== d.coin) saveQuestData(Object.assign(d, { xp: w.xp || 0, coin: w.coin || 0, earned: w.earned ?? d.earned, spent: w.spent ?? d.spent }));
+      } catch {}
+    }
+  });
+  window.addEventListener('online', () => { showToast('🌐 オンラインに復帰しました！データをFirebaseへ同期します'); flushOfflineQuestData(); });
+  window.addEventListener('offline', () => { updateSyncBadge(false, getLocalQuest(currentUser).dirty); showToast('📴 オフラインになりました。進行状況はローカルに保存されます'); });
+
+  async function trackQuest(type, amount = 1) {
+    if (!currentUser) return;
+    const d = getLocalQuest(currentUser);
+    d.dailyCounts[type] = (d.dailyCounts[type] || 0) + amount;
+    d.totalCounts[type] = (d.totalCounts[type] || 0) + amount;
+    const done = BBS_QUESTS.find(q => q.type === type && !(q.cat === 'daily' ? d.dailyClaimed : d.totalClaimed).includes(q.id) && (q.cat === 'daily' ? d.dailyCounts : d.totalCounts)[type] === q.target);
+    await saveQuestData(d);
+    if (done) showToast(`🎯 クエスト達成！「${done.title}」アカウント画面から報酬を受け取れます！`);
+  }
+
+  let renderQuestList = () => {
+    const d = getLocalQuest(currentUser);
+    $('quest-list-container').innerHTML = BBS_QUESTS.filter(q => q.cat === activeQuestTab).map(q => {
+      const cur = (q.cat === 'daily' ? d.dailyCounts : d.totalCounts)[q.type] || 0;
+      const claimed = (q.cat === 'daily' ? d.dailyClaimed : d.totalClaimed).includes(q.id);
+      const ready = !claimed && cur >= q.target;
+      const pct = Math.min(100, Math.round((cur / q.target) * 100));
+      const btn = claimed
+        ? `<button type="button" class="btn-secondary" disabled style="margin:0;padding:7px;font-size:12px;">✅ 受取済み</button>`
+        : ready
+        ? `<button type="button" class="btn-success" onclick="claimQuestReward('${q.id}')" style="margin:0;padding:7px;font-size:13px;">🎁 報酬を受け取る！</button>`
+        : `<button type="button" class="btn-secondary" disabled style="margin:0;padding:7px;font-size:12px;">進行中 (${Math.min(cur, q.target)} / ${q.target})</button>`;
+      return `<div class="quest-item ${claimed ? 'done' : ''}">
+        <div class="quest-item-header"><span>${esc(q.title)}</span><span class="quest-reward-badge">🪙+${q.coin} / ✨+${q.xp}XP</span></div>
+        <div class="quest-progress-bar"><div class="quest-progress-fill" style="width:${pct}%"></div></div>
+        <div style="margin-top:6px;">${btn}</div>
+      </div>`;
+    }).join('');
+  };
+
+  Object.assign(window, {
+    openQuestModal: () => { updateWalletDisplays(); renderQuestList(); $('quest-modal').style.display = 'flex'; },
+    closeQuestModal: () => { $('quest-modal').style.display = 'none'; },
+    switchQuestTab: tab => {
+      activeQuestTab = tab;
+      $('qtab-daily').className = tab === 'daily' ? '' : 'btn-secondary';
+      $('qtab-total').className = tab === 'total' ? '' : 'btn-secondary';
+      if ($('qtab-mp3')) $('qtab-mp3').className = tab === 'mp3' ? '' : 'btn-secondary';
+      if ($('qtab-daily')) $('qtab-daily').className = tab === 'daily' ? '' : 'btn-secondary';
+      renderQuestList();
+    },
+    claimQuestReward: async qid => {
+      const q = BBS_QUESTS.find(x => x.id === qid);
+      if (!q || !currentUser) return;
+      const d = getLocalQuest(currentUser);
+      const cur = (q.cat === 'daily' ? d.dailyCounts : d.totalCounts)[q.type] || 0;
+      const list = q.cat === 'daily' ? d.dailyClaimed : d.totalClaimed;
+      if (list.includes(q.id) || cur < q.target) return;
+      list.push(q.id);
+      Object.assign(d, { xp: (d.xp || 0) + q.xp, coin: (d.coin || 0) + q.coin, earned: (d.earned || 0) + q.coin });
+      await saveQuestData(d, { t: Date.now(), k: 'coin', n: q.coin, w: `掲示板クエスト: ${q.title} (+${q.xp}XP)` });
+      renderQuestList();
+      showToast(`🎉 報酬獲得！🪙+${q.coin} コイン / ✨+${q.xp} XP`);
+    }
+  });
+
+  // カスタムCSS＆テーマ共有
+  const darkCss = `body{background:#121212!important;color:#e0e0e0!important}.app-container{background:#1e1e1e!important}header,.file-upload-box,.card,.user-card-item,.mail-card-item,.shop-item-card{background:#2c2c2e!important;color:#fff!important;border-color:#444!important}input,textarea,select{background:#3a3a3c!important;color:#fff!important;border-color:#555!important}button{background:#0a84ff!important}.card-author{color:#64d2ff!important}`;
+  const cssSamples = {
+    system: `@media (prefers-color-scheme: dark) { ${darkCss} }`,
+    dark: darkCss,
+    pink: `body{background:#fff0f5!important;color:#4a2e35!important}.app-container{background:#fff6f8!important}header,.file-upload-box,.card{background:#fff!important;border-color:#ffb6c1!important}button{background:#ff69b4!important}.btn-secondary{background:#ffb6c1!important}.user-info-banner{background:#ffe4e1!important;color:#d87093!important}`,
+    cyber: `body{background:#0d0221!important;color:#00f6ff!important}.app-container{background:#0f0529!important}header,.file-upload-box,.card{background:#190a38!important;border:1px solid #ff007f!important;color:#00f6ff!important}button{background:#ff007f!important;color:#fff!important;box-shadow:0 0 10px #ff007f}input,textarea,select{background:#0d0221!important;color:#00f6ff!important;border-color:#00f6ff!important}`,
+    dopagaki: `body{background:linear-gradient(120deg,#ff00a8,#00e5ff,#a6ff00,#ff8c00,#8b00ff)!important;background-size:600% 600%!important;animation:dopagakiBackground 3s linear infinite,dopagakiHue 2s linear infinite}.app-container{background:rgba(20,0,40,.82)!important}header,.file-upload-box,.card{border:1px solid #ff00de!important;box-shadow:0 0 12px #00eaff,0 0 22px #ff00de!important}button{background:linear-gradient(90deg,#ff00a8,#7b2cff,#00c8ff)!important;color:#fff!important}`,
+    reset: ``
+  };
+
+  const applyCss = css => {
+    $('user-custom-css').textContent = css;
+    document.body.classList.toggle('dopagaki-mode', css.includes('dopagakiBackground'));
+    document.body.classList.toggle('has-wallpaper', /url\s*\(|background-image/i.test(css));
+    if ($('custom-css-input')) $('custom-css-input').value = css;
+  };
+
+  Object.assign(window, {
+    applyCssSample: type => { $('custom-css-input').value = cssSamples[type] ?? ''; window.saveCustomCss(); },
+    saveCustomCss: () => {
+      if (guardReadOnly()) return;
+      const css = $('custom-css-input').value;
+      applyCss(css);
+      localStorage.setItem('app_custom_css', css);
+      showToast('🎨 デザイン（CSS）を適用・保存しました！');
+    },
+    shareCustomTheme: async () => {
+      if (guardReadOnly()) return;
+      const name = $('share-theme-name').value.trim(), css = $('custom-css-input').value.trim();
+      if (!name || !css) return alert(!name ? 'テーマ名を入力してください' : '共有するCSSを入力してください');
+      try {
+        await addDoc(collection(db, 'themes'), { name, css, author: currentUser || 'ゲスト', likes: [], createdAt: Date.now() });
+        $('share-theme-name').value = '';
+        await trackQuest('theme', 1);
+        showToast(`🌐 テーマ「${name}」をみんなに公開しました！`);
+      } catch { alert('テーマの共有に失敗しました（オフラインの可能性があります）'); }
+    },
+    applySharedTheme: id => {
+      const t = sharedThemes.find(x => x.docId === id);
+      if (t) { $('custom-css-input').value = t.css; window.saveCustomCss(); showToast(`✨「${t.name}」を適用しました！`); }
+    },
+    toggleThemeLike: async id => {
+      if (guardReadOnly() || !currentUser) return;
+      const t = sharedThemes.find(x => x.docId === id);
+      if (!t) return;
+      const likes = [...(t.likes ?? [])];
+      const idx = likes.indexOf(currentUser);
+      idx >= 0 ? likes.splice(idx, 1) : likes.push(currentUser);
+      await updateDoc(doc(db, 'themes', id), { likes });
+    },
+    deleteSharedTheme: async id => {
+      if (confirm('この共有テーマを削除しますか？')) { await deleteDoc(doc(db, 'themes', id)); showToast('共有テーマを削除しました'); }
+    }
+  });
+
+  const renderSharedThemes = () => {
+    const el = $('shared-themes-list');
+    if (!el) return;
+    el.innerHTML = sharedThemes.length ? sharedThemes.map(t => {
+      const likes = t.likes ?? [];
+      return `<div class="shared-theme-item">
+        <div style="min-width:0;"><div style="font-weight:bold;font-size:13px;">${esc(t.name)}</div><div style="font-size:11px;color:#666;">by @${esc(t.author || '不明')}</div></div>
+        <div class="shared-theme-actions">
+          <button type="button" class="btn-secondary" onclick="toggleThemeLike('${t.docId}')">${likes.includes(currentUser) ? '♥' : '♡'} ${likes.length}</button>
+          <button type="button" onclick="applySharedTheme('${t.docId}')">適用</button>
+          ${t.author === currentUser ? `<button type="button" class="btn-danger" onclick="deleteSharedTheme('${t.docId}')">削除</button>` : ''}
+        </div>
+      </div>`;
+    }).join('') : '<p style="font-size:12px;color:#888;">まだ共有されたテーマはありません。最初のテーマを投稿しよう！</p>';
+  };
+
+  // 通知音＆トースト
+  function logNotification(msg) {
+    if (!currentUser) return;
+    try {
+      const k = 'bbs_notif_' + currentUser, a = JSON.parse(localStorage.getItem(k) || '[]');
+      a.unshift({ t: Date.now(), m: String(msg) });
+      localStorage.setItem(k, JSON.stringify(a.slice(0, 100)));
+    } catch {}
+  }
+  function showToast(msg) {
+    logNotification(msg);
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.15);
+    } catch {}
+    const t = $('toast-notification');
+    t.textContent = msg;
+    t.style.display = 'block';
+    t.style.animation = 'none';
+    t.offsetHeight;
+    t.style.animation = 'fadeInOut 4s forwards';
+    setTimeout(() => { t.style.display = 'none'; }, 4000);
+  }
+
+  Object.assign(window, {
+    openNotifModal: () => {
+      let a = [];
+      try { a = JSON.parse(localStorage.getItem('bbs_notif_' + currentUser) || '[]'); } catch {}
+      $('notif-list').innerHTML = a.length ? a.map(x => `<div class="comment-item"><div style="font-size:11px;color:#888;">${new Date(x.t).toLocaleString('ja-JP')}</div>${esc(x.m)}</div>`).join('') : '<p style="color:#888;text-align:center;padding:16px;">通知はまだありません</p>';
+      $('notif-modal').style.display = 'flex';
+    },
+    closeNotifModal: () => { $('notif-modal').style.display = 'none'; },
+    clearNotifHistory: () => { if (confirm('通知履歴をすべて消しますか？')) { localStorage.removeItem('bbs_notif_' + currentUser); window.openNotifModal(); } }
+  });
+
+  // AI検知の通知は2秒で消える（画面の上に重ねて表示するので、表示領域は小さくならない）
+  function flashAiNotice(text) {
+    const el = $('ai-notice');
+    clearTimeout(aiNoticeTimer);
+    el.textContent = text;
+    el.style.display = 'block';
+    aiNoticeTimer = setTimeout(() => { el.style.display = 'none'; }, 2000);
+  }
+
+  // Firebase リアルタイム監視
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem('app_custom_css') ?? cssSamples.system;
+    localStorage.setItem('app_custom_css', saved);
+    applyCss(saved);
+    updateSyncBadge(navigator.onLine, getLocalQuest(currentUser).dirty);
+
+    onSnapshot(query(collection(db, 'posts'), orderBy('createdAt', 'desc')), snap => {
+      const prevMap = new Map(htmlList.map(x => [x.docId, x]));
+      const next = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+      if (!isFirstHtmlLoad && currentUser) {
+        next.filter(x => x.author === currentUser).forEach(item => {
+          const prev = prevMap.get(item.docId);
+          if (!prev) return;
+          const [oldL, newL, oldC, newC] = [prev.likes ?? [], item.likes ?? [], prev.comments ?? [], item.comments ?? []];
+          if (newL.length > oldL.length) {
+            const u = newL.find(x => !oldL.includes(x));
+            if (u && u !== currentUser) showToast(`ピコン！@${u} があなたの「${item.title}」にいいねしました！`);
+          }
+          if (newC.length > oldC.length) {
+            const c = newC.at(-1);
+            if (c && c.author !== currentUser) showToast(`ピコン！@${c.author} が「${item.title}」にコメント: ${String(c.text ?? '').slice(0, 20)}`);
+          }
+        });
+      }
+      isFirstHtmlLoad = false;
+      htmlList = next;
+      renderHome();
+      renderAdminLists();
+      if ($('screen-ranking')?.classList.contains('active')) window.renderLeaderboard();
+      if (activeSocialPostId) {
+        const active = htmlList.find(x => x.docId === activeSocialPostId);
+        if (active) renderPostSocial(active);
+      }
+    });
+
+    onSnapshot(collection(db, 'users'), snap => {
+      users = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+      checkCurrentUserStatus();
+      flushOfflineQuestData();
+      renderAdminLists();
+      updateRecipientSelect();
+      updateReadOnlyUi();
+      if ($('screen-ranking')?.classList.contains('active')) window.renderLeaderboard();
+    });
+
+    onSnapshot(query(collection(db, 'news'), orderBy('createdAt', 'desc')), snap => {
+      newsList = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+      if ((newsList[0]?.createdAt || 0) > lastNewsTime) $('news-badge').style.display = 'block';
+      renderNews();
+      renderAdminLists();
+    });
+
+    onSnapshot(query(collection(db, 'mails'), orderBy('createdAt', 'desc')), snap => {
+      if (!isFirstMailLoad && currentUser) {
+        snap.docChanges().forEach(ch => {
+          if (ch.type === 'added' && ch.doc.data().to === currentUser) showToast(`ピコン！${ch.doc.data().from}からメールが届きました！${ch.doc.data().coin > 0 ? ' 🪙+' + ch.doc.data().coin : ''}`);
+        });
+      }
+      isFirstMailLoad = false;
+      mailList = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+      renderMails();
+      renderAdminMails();
+    });
+
+    onSnapshot(query(collection(db, 'themes'), orderBy('createdAt', 'desc')), snap => {
+      sharedThemes = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+      renderSharedThemes();
+    });
+
+    onSnapshot(query(collection(db, 'market'), orderBy('createdAt', 'desc')), snap => {
+      marketItems = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+      renderShop();
+      renderAdminMarket();
+    });
+
+    ['post-sort-select', 'post-search-input', 'post-category-filter'].forEach(id => {
+      $(id)?.addEventListener(id === 'post-search-input' ? 'input' : 'change', renderHome);
+    });
+  });
+
+  const isValidGmail = e => /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(e.trim());
+  const isReadOnlyUser = () => !!users.find(x => x.id === currentUser)?.readOnly;
+  const guardReadOnly = () => isReadOnlyUser() ? (alert('このアカウントは閲覧のみです。入力・保存はできません。'), true) : false;
+
+  function checkCurrentUserStatus() {
+    if (!currentUser) return showScreen('screen-initial');
+    const u = users.find(x => x.id === currentUser);
+    if (u?.blockedUntil > Date.now()) return showBlockedScreen(u.blockedUntil);
+    const active = document.querySelector('.screen.active')?.id;
+    if (!active || active === 'screen-initial' || active === 'screen-blocked') {
+      showScreen('screen-home');
+    }
+  }
+
+  window.showScreen = screenId => {
+    const u = users.find(x => x.id === currentUser);
+    if (u?.blockedUntil > Date.now()) return showBlockedScreen(u.blockedUntil);
+    clearInterval(timerInterval);
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screenId));
+    const isMain = ['screen-home', 'screen-shop', 'screen-news', 'screen-mail', 'screen-ranking', 'screen-account'].includes(screenId);
+    $('main-header').style.display = isMain ? 'flex' : 'none';
+    if (!isMain) return;
+    updateWalletDisplays();
+    if (screenId === 'screen-home') renderHome();
+    if (screenId === 'screen-shop') renderShop();
+    if (screenId === 'screen-news') {
+      renderNews();
+      $('news-badge').style.display = 'none';
+      if (newsList.length) localStorage.setItem('last_news_time', String(lastNewsTime = newsList[0].createdAt || Date.now()));
+    }
+    if (screenId === 'screen-mail') renderMails();
+    if (screenId === 'screen-ranking') window.renderLeaderboard();
+    if (screenId === 'screen-account') renderAccount();
+  };
+
+  function showBlockedScreen(until) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-blocked'));
+    $('main-header').style.display = 'none';
+    clearInterval(timerInterval);
+    const tick = () => {
+      const rem = until - Date.now();
+      if (rem <= 0) {
+        clearInterval(timerInterval);
+        const u = users.find(x => x.id === currentUser);
+        if (u) updateDoc(doc(db, 'users', u.docId), { blockedUntil: null });
+        alert('ブロック期間が終了しました。');
+        return showScreen('screen-home');
+      }
+      const s = Math.floor(rem / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+      $('blocked-timer-display').textContent = `${d}日 ${h % 24}時間 ${m % 60}分 ${s % 60}秒`;
+    };
+    tick();
+    timerInterval = setInterval(tick, 1000);
+  }
+
+  Object.assign(window, {
+    handleSignup: async () => {
+      const [id, pass, email] = ['signup-id', 'signup-pass', 'signup-email'].map(i => $(i).value.trim());
+      const err = $('signup-error');
+      if (!id || !pass || !email) return err.textContent = 'すべての項目を入力してください';
+      if (!isValidGmail(email)) return err.textContent = 'Gmailのメールアドレス（〜@gmail.com）を入力してください';
+      if (users.some(u => u.id === id)) return err.textContent = '※このIDは既に使われています';
+
+      const questData = defaultQuestData();
+      await addDoc(collection(db, 'users'), { id, pass, email, blockedUntil: null, questData });
+      localStorage.setItem('app_current_user', currentUser = id);
+      localStorage.setItem(CACHE_PREFIX + id, JSON.stringify(questData));
+      syncDopamyuWallet(questData);
+      err.textContent = '';
+      showScreen('screen-home');
+    },
+    handleLogin: async () => {
+      const [id, pass, email] = ['login-id', 'login-pass', 'login-email'].map(i => $(i).value.trim());
+      const err = $('login-error');
+      if (!isValidGmail(email)) return err.textContent = 'Gmailの形式（〜@gmail.com）が正しくありません';
+      const user = users.find(u => u.id === id && u.pass === pass && u.email === email);
+      if (!user) return err.textContent = '入力情報が間違っています';
+
+      // Restore the Firebase account snapshot BEFORE recording this login.
+      currentUser = id;
+      err.textContent = '';
+      const remote = normalizeQuestData({ ...defaultQuestData(), ...(user.questData || {}) });
+      const localRaw = (() => { try { return JSON.parse(localStorage.getItem(CACHE_PREFIX + id) || 'null'); } catch { return null; } })();
+      // A clean local cache must never overwrite a newer remote account state.
+      const restored = localRaw?.dirty && (localRaw.updatedAt || 0) > (remote.updatedAt || 0)
+        ? normalizeQuestData({ ...remote, ...localRaw })
+        : remote;
+      localStorage.setItem(CACHE_PREFIX + id, JSON.stringify({ ...restored, dirty: false }));
+      syncDopamyuWallet(restored);
+      if (user.mp3Data?.Q) {
+        const mq = { ...user.mp3Data.Q, xp: restored.xp, coin: restored.coin, earned: Math.max(user.mp3Data.Q.earned || 0, restored.earned || 0), spent: Math.max(user.mp3Data.Q.spent || 0, restored.spent || 0) };
+        localStorage.setItem(WALLET_KEY, JSON.stringify(mq));
+      }
+      localStorage.setItem('app_current_user', id);
+      if (user.blockedUntil > Date.now()) return showBlockedScreen(user.blockedUntil);
+      showScreen('screen-home');
+      updateDoc(doc(db, 'users', user.docId), { lastLoginAt: Date.now() }).catch(() => {});
+      await flushOfflineQuestData();
+      await recordDailyLoginBonus();
+      await trackQuest('login', 1);
+    },
+    handleLogout: () => {
+      clearInterval(timerInterval);
+      currentUser = null;
+      localStorage.removeItem('app_current_user');
+      showScreen('screen-initial');
+    },
+    toggleFavorite: async (e, id) => {
+      e.stopPropagation();
+      if (guardReadOnly()) return;
+      const item = htmlList.find(x => x.docId === id);
+      if (item) await updateDoc(doc(db, 'posts', id), { isFavorite: !item.isFavorite });
+    }
+  });
+
+  const verifyPwd = (item, label) => {
+    if (!item?.password || (item.passwordMode === 'saveOnly' && label === '閲覧')) return true;
+    const val = prompt(`「${item.title}」の${label}にはパスワードが必要です：`);
+    if (val === null) return false;
+    return val === item.password || (alert('パスワードが違います'), false);
+  };
+
+  const triggerDownload = (title, content) => {
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/html;charset=utf-8;' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: /\.html?$/i.test(title) ? title : `${title}.html` });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  window.downloadHtmlFile = (e, id) => {
+    e?.stopPropagation();
+    if (guardReadOnly()) return;
+    const item = htmlList.find(x => x.docId === id);
+    if (item && verifyPwd(item, 'ダウンロード')) triggerDownload(item.title, item.content);
+  };
+
+  function updateReadOnlyUi() {
+    const ro = isReadOnlyUser();
+    const form = document.querySelector('#screen-home .file-upload-box');
+    if (form) {
+      form.querySelectorAll('input,textarea,select,button').forEach(el => el.disabled = ro);
+      const b = $('readonly-mode-banner');
+      if (ro && !b) form.prepend(Object.assign(document.createElement('div'), { id: 'readonly-mode-banner', className: 'readonly-banner', textContent: '👁 閲覧専用アカウント：入力・投稿・保存はできません。' }));
+      else if (!ro && b) b.remove();
+    }
+    ['mail-body-input', 'mail-recipient-select', 'new-id-input', 'custom-css-input', 'share-theme-name'].forEach(id => { if ($(id)) $(id).disabled = ro; });
+    document.querySelectorAll('#screen-mail button[onclick="sendMail()"], #screen-account button:not(.btn-danger):not(.btn-quest):not(.keep-enabled)').forEach(el => el.disabled = ro);
+  }
+
+  Object.assign(window, {
+    togglePostLike: async () => {
+      if (guardReadOnly()) return;
+      const item = htmlList.find(x => x.docId === activeSocialPostId);
+      if (!item || !currentUser) return alert('ログインしてください');
+      const likes = [...(item.likes ?? [])];
+      const idx = likes.indexOf(currentUser);
+      idx >= 0 ? likes.splice(idx, 1) : likes.push(currentUser);
+      try {
+        await updateDoc(doc(db, 'posts', item.docId), { likes });
+        if (idx < 0) await trackQuest('like', 1);
+      } catch { alert('いいねを保存できませんでした。'); }
+    },
+    toggleCommentPanel: force => {
+      const p = $('post-social-panel');
+      const open = typeof force === 'boolean' ? force : p.style.display === 'none';
+      p.style.display = open ? 'block' : 'none';
+      if (open) $('post-comment-input')?.focus();
+    },
+    submitPostComment: async () => {
+      if (guardReadOnly()) return;
+      const text = $('post-comment-input').value.trim();
+      const item = htmlList.find(x => x.docId === activeSocialPostId);
+      if (!item || !text) return !text && alert('コメントを入力してください');
+      try {
+        await updateDoc(doc(db, 'posts', item.docId), { comments: [...(item.comments ?? []), { author: currentUser || 'ゲスト', text, createdAt: Date.now() }] });
+        $('post-comment-input').value = '';
+        await trackQuest('comment', 1);
+      } catch { alert('コメントを保存できませんでした。'); }
+    }
+  });
+
+  function renderPostSocial(item) {
+    const likes = item.likes ?? [], comments = item.comments ?? [], ro = isReadOnlyUser();
+    $('modal-like-btn').innerHTML = `${likes.includes(currentUser) ? '♥' : '♡'} <span id="modal-like-count">${likes.length}</span>`;
+    $('modal-like-btn').disabled = ro;
+    $('modal-comment-toggle').textContent = `💬 ${comments.length}`;
+    $('post-comments-list').innerHTML = comments.length
+      ? comments.map(c => `<div class="comment-item"><strong>${userDecoHtml(c.author || 'ユーザー')}</strong>：${esc(c.text)}</div>`).join('')
+      : '<div style="color:#888;padding:5px 0;">まだコメントはありません</div>';
+    $('post-comment-input').disabled = ro;
+    $('post-comment-input').placeholder = ro ? '閲覧専用ではコメントできません' : 'コメントを書く';
+    $('post-comment-submit').disabled = ro;
+  }
+
+  const postTime = item => {
+    const v = item?.createdAt ?? item?.updatedAt ?? 0;
+    if (typeof v === 'number') return v;
+    if (v?.toMillis) return v.toMillis();
+    if (v?.seconds) return v.seconds * 1000;
+    return Date.parse(v) || Number(v) || 0;
+  };
+
+  function renderHome() {
+    $('current-user-display').textContent = currentUser || '';
+    updateWalletDisplays();
+    updateReadOnlyUi();
+
+    const sel = $('post-category-filter'), curCat = sel.value;
+    const cats = [...new Set(htmlList.map(x => (x.category || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
+    sel.innerHTML = '<option value="">すべてのカテゴリー</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (cats.includes(curCat)) sel.value = curCat;
+
+    const q = $('post-search-input').value.trim().toLowerCase();
+    const sort = $('post-sort-select').value;
+    const filtered = htmlList
+      .filter(x => (!q || [x.title, x.author, x.category, ...(x.tags ?? [])].join(' ').toLowerCase().includes(q)) && (!sel.value || x.category === sel.value))
+      .sort((a, b) => {
+        if (!!a.isFavorite !== !!b.isFavorite) return a.isFavorite ? -1 : 1;
+        if (sort === 'views') return (b.views || 0) - (a.views || 0);
+        if (sort === 'oldest') return postTime(a) - postTime(b);
+        if (sort === 'likes') return (b.likes?.length || 0) - (a.likes?.length || 0);
+        if (sort === 'title') return String(a.title || '').localeCompare(String(b.title || ''), 'ja', { numeric: true });
+        return postTime(b) - postTime(a);
+      });
+
+    const grid = $('html-card-grid');
+    grid.innerHTML = `<div class="card admin-card" onclick="openAdminAuth()">かんり者</div>`;
+    if (!filtered.length) return grid.insertAdjacentHTML('beforeend', '<p style="grid-column:1/-1;text-align:center;color:#888;padding:20px">該当する投稿がありません</p>');
+
+    filtered.forEach(item => {
+      const card = document.createElement('div');
+      const authorUser = users.find(u => u.id === item.author);
+      const qd = item.author === currentUser ? getLocalQuest(currentUser) : authorUser?.questData;
+      const titleObj = resolveEquipped(qd, 'title');
+      const frameObj = resolveEquipped(qd, 'frame');
+      const nameDeco = nameDecoAttrs(resolveEquipped(qd, 'nameColor'));
+
+      card.className = `card ${item.isFavorite ? 'favorite-card' : ''} ${frameClassOf(frameObj)}`;
+      if (frameObj?.color) card.style.setProperty('--fc', safeColor(frameObj.color));
+      const isMe = item.author === currentUser;
+      card.innerHTML = `
+        <div class="card-top-bar">
+          <span class="card-author ${nameDeco.cls}" style="${nameDeco.style}">${item.author ? '@' + esc(item.author) : ''}${titleObj ? `<span class="user-title-badge">${esc(titleObj.badge)}</span>` : ''}</span>
+          <button class="star-btn ${item.isFavorite ? 'active' : ''}" onclick="toggleFavorite(event,'${item.docId}')">${item.isFavorite ? '★' : '☆'}</button>
+        </div>
+        <div class="card-title">${esc(item.title)}</div>
+        <div class="post-category">${item.category ? '📁 ' + esc(item.category) : ''}</div>
+        <div class="post-tags">${(item.tags ?? []).map(t => '#' + esc(t)).join(' ')}</div>
+        <div class="post-category">👀 ${item.views || 0}回閲覧 · ♥ ${item.likes?.length || 0} · 💬 ${item.comments?.length || 0}</div>
+        <div class="card-bottom-bar">
+          <button class="card-btn" onclick="downloadHtmlFile(event,'${item.docId}')">📥 保存</button>
+          ${isMe ? `<button class="card-btn" onclick="startEditHtml(event,'${item.docId}')">✏️ 編集</button><button class="card-btn card-btn-danger" onclick="deleteOwnPost(event,'${item.docId}')">🗑️ 削除</button>` : ''}
+        </div>`;
+      card.onclick = e => {
+        if (!e.target.closest('.star-btn, .card-btn')) openHtmlModal(item.docId);
+      };
+      grid.appendChild(card);
+    });
+  }
+  window.renderHome = renderHome;
+
+  window.deleteOwnPost = async (e, id) => {
+    e.stopPropagation();
+    const item = htmlList.find(x => x.docId === id);
+    if (guardReadOnly() || item?.author !== currentUser) return;
+    if (!confirm(`自分の作品「${item.title}」を削除しますか？\nこの操作は取り消せません。`)) return;
+    try {
+      await deleteDoc(doc(db, 'posts', id));
+      if (editingDocId === id) window.cancelEditHtml();
+      showToast(`🗑️「${item.title}」を削除しました`);
+    } catch { alert('削除に失敗しました。通信状態を確認してください。'); }
+  };
+
+  function renderNews() {
+    const grid = $('news-card-grid');
+    grid.innerHTML = newsList.length ? '' : '<p style="grid-column:1/-1;text-align:center;color:#8e8e93;margin-top:20px;">現在配信されているニュースはありません</p>';
+    newsList.forEach(item => {
+      const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="card-title">${esc(item.title)}</div><div class="card-bottom-bar" style="font-size:10px;color:#8e8e93;">${dateStr}</div>`;
+      card.onclick = () => openNewsModal(item.docId);
+      grid.appendChild(card);
+    });
+  }
+
+  // ショップ＆フリマ機能
+  Object.assign(window, {
+    switchShopTab: tab => {
+      activeShopTab = tab;
+      ['official', 'market', 'sell', 'history'].forEach(t => {
+        $('stab-' + t).className = t === tab ? '' : 'btn-secondary';
+        $('shop-pane-' + t).style.display = t === tab ? 'block' : 'none';
+      });
+      renderShop();
+    },
+    buyOfficialItem: async itemId => {
+      if (guardReadOnly() || !currentUser) return;
+      const item = OFFICIAL_SHOP_ITEMS.find(x => x.id === itemId);
+      if (!item) return;
+      const d = getLocalQuest(currentUser);
+      if (d.ownedItems.includes(item.id)) return;
+      if ((d.coin || 0) < item.price) return showToast('❌ コインが足りません！クエストでコインを貯めよう');
+      if (!confirm(`「${item.name}」を 🪙${item.price} コインで購入しますか？`)) return;
+
+      d.coin -= item.price;
+      d.spent = (d.spent || 0) + item.price;
+      d.ownedItems.push(item.id);
+      d.equipped[item.cat] = item.id;
+      await saveQuestData(d, { t: Date.now(), k: 'spend', n: item.price, w: `ショップ購入: ${item.name}` });
+      renderShop();
+      renderHome();
+      showToast(`🛍️「${item.name}」を購入して装備しました！`);
+    },
+    toggleEquipItem: async (cat, itemId) => {
+      if (!currentUser) return;
+      const d = getLocalQuest(currentUser);
+      if (!d.ownedItems.includes(itemId)) return;
+      d.equipped[cat] = d.equipped[cat] === itemId ? null : itemId;
+      await saveQuestData(d);
+      renderShop();
+      renderHome();
+      showToast(d.equipped[cat] ? '✨ 装備しました！' : '装備を外しました');
+    },
+    updateSellForm: () => {
+      const ty = $('sell-item-type').value, deco = isDeco(ty);
+      $('sell-code-wrap').style.display = deco ? 'none' : 'block';
+      $('sell-deco-title').style.display = ty === 'title' ? 'block' : 'none';
+      $('sell-deco-color').style.display = (ty === 'nameColor' || ty === 'frame') ? 'block' : 'none';
+      $('sell-rainbow-row').style.display = ty === 'nameColor' ? 'flex' : 'none';
+      $('sell-deco-note').style.display = deco ? 'block' : 'none';
+      $('sell-item-price').min = deco ? DECO_MIN_PRICE : 1;
+      $('sell-item-price').placeholder = deco ? `${DECO_MIN_PRICE}以上` : '例: 50';
+    },
+    openGiftModal: () => { $('gift-modal').style.display = 'flex'; setTimeout(() => $('gift-code-input')?.focus(), 50); },
+    closeGiftModal: () => { $('gift-modal').style.display = 'none'; },
+    listMarketItem: async () => {
+      if (guardReadOnly() || !currentUser) return;
+      const type = $('sell-item-type').value, deco = isDeco(type);
+      const title = $('sell-item-title').value.trim();
+      const desc = $('sell-item-desc').value.trim();
+      const price = parseInt($('sell-item-price').value, 10);
+      const code = $('sell-item-code').value.trim();
+      const stockRaw = $('sell-item-stock').value.trim();
+
+      if (!title || !price || price < 1) return alert('商品名と価格（1以上）を入力してください');
+      if (deco && price < DECO_MIN_PRICE) return alert(`称号・ネームカラー・投稿カードは ${DECO_MIN_PRICE} コイン以上で出品してください`);
+      if (!deco && !code) return alert('販売コードを入力してください');
+      if (!deco && new TextEncoder().encode(code).length > 900 * 1024) return alert('コードのサイズが大きすぎます（900KB以下にしてください）');
+      let stock = null;
+      if (stockRaw !== '') {
+        stock = Math.floor(Number(stockRaw));
+        if (!(stock >= 1)) return alert('在庫数は1以上の整数にしてください（空欄で無制限）');
+      }
+      let decoData = null;
+      if (type === 'title') {
+        const badge = $('sell-deco-badge').value.trim().slice(0, 10);
+        if (!badge) return alert('称号の文字を入力してください');
+        decoData = { badge };
+      } else if (type === 'nameColor') {
+        decoData = { color: $('sell-deco-rainbow').checked ? 'rainbow' : safeColor($('sell-deco-color-input').value) };
+      } else if (type === 'frame') {
+        decoData = { color: safeColor($('sell-deco-color-input').value) };
+      }
+
+      try {
+        await addDoc(collection(db, 'market'), {
+          type, title, desc, price, code: deco ? '' : code, deco: decoData, stock,
+          seller: currentUser, soldCount: 0, buyers: [], createdAt: Date.now()
+        });
+        ['sell-item-title', 'sell-item-desc', 'sell-item-price', 'sell-item-code', 'sell-item-stock', 'sell-deco-badge'].forEach(i => $(i).value = '');
+        $('sell-deco-rainbow').checked = false;
+        showToast(`🏷️「${title}」をフリマに出品しました！`);
+        window.switchShopTab('market');
+      } catch {
+        alert('出品に失敗しました（通信環境を確認してください）');
+      }
+    },
+    buyMarketItem: async docId => {
+      if (guardReadOnly() || !currentUser) return;
+      const item = marketItems.find(x => x.docId === docId);
+      if (!item || item.seller === currentUser) return;
+      const d = getLocalQuest(currentUser);
+      const deco = isDeco(item.type), key = 'm_' + item.docId;
+      const alreadyBought = (item.buyers ?? []).includes(currentUser) || (deco && d.ownedItems.includes(key));
+      if (deco && alreadyBought) return window.toggleEquipItem(item.type, key);
+
+      if (!alreadyBought) {
+        if (item.stock != null && item.stock <= 0) return showToast('❌ 売り切れです');
+        if ((d.coin || 0) < item.price) return showToast('❌ コインが足りません！');
+        if (!confirm(`@${item.seller} の「${item.title}」を 🪙${item.price} コインで購入しますか？${deco ? '\n（購入するとすぐ着用されます）' : ''}`)) return;
+
+        d.coin -= item.price;
+        d.spent = (d.spent || 0) + item.price;
+        if (deco) {
+          d.ownedItems.push(key);
+          d.ownedDeco[key] = snapshotDeco(item);
+          d.equipped[item.type] = key;
+        }
+        await saveQuestData(d, { t: Date.now(), k: 'spend', n: item.price, w: `フリマ購入: ${item.title}` });
+
+        // 称号・ネームカラー・投稿カードは出品者の収益なし。HTML/CSSのみ出品者にコイン付与
+        if (!deco) {
+          const sellerUser = users.find(u => u.id === item.seller);
+          if (sellerUser) {
+            const sq = normalizeQuestData({ ...(sellerUser.questData || defaultQuestData()) });
+            sq.coin = (sq.coin || 0) + item.price;
+            sq.earned = (sq.earned || 0) + item.price;
+            sq.updatedAt = Date.now();
+            await updateDoc(doc(db, 'users', sellerUser.docId), { questData: sq }).catch(() => {});
+          }
+        }
+
+        const patch = { soldCount: increment(1), buyers: [...(item.buyers ?? []), currentUser] };
+        if (item.stock != null) patch.stock = increment(-1);
+        await updateDoc(doc(db, 'market', item.docId), patch);
+        logMarketTx(item, deco ? 0 : item.price);
+
+        if (deco) {
+          renderShop();
+          renderHome();
+          return showToast(`🛍️「${item.title}」を購入して着用しました！`);
+        }
+      }
+
+      if (item.type === 'css') {
+        $('custom-css-input').value = item.code;
+        window.saveCustomCss();
+        showToast(`🎨 購入したCSSテーマ「${item.title}」を適用しました！`);
+      } else {
+        await addDoc(collection(db, 'posts'), {
+          title: `[購入品] ${item.title}`,
+          content: item.code,
+          category: 'フリマ購入品',
+          tags: ['購入品', item.seller],
+          likes: [], comments: [], views: 0,
+          author: currentUser,
+          isFavorite: true,
+          createdAt: Date.now()
+        });
+        showToast(`📄「${item.title}」を購入し、あなたのホームに追加しました！`);
+        showScreen('screen-home');
+      }
+      renderShop();
+    },
+    // 自分が出品した装飾の着用（初回のみ一度購入が必要・収益は0）
+    wearOwnMarketItem: async docId => {
+      if (guardReadOnly() || !currentUser) return;
+      const item = marketItems.find(x => x.docId === docId);
+      if (!item || item.seller !== currentUser) return;
+      const deco = isDeco(item.type), key = 'm_' + item.docId;
+      const d = getLocalQuest(currentUser);
+      if (!d.ownedItems.includes(key)) {
+        if ((d.coin || 0) < item.price) return showToast('❌ コインが足りません！');
+        if (!confirm(`自分の出品物を着用するには一度購入が必要です。\n🪙${item.price} コインを支払います（誰にも収益は入りません）。購入して着用しますか？`)) return;
+        d.coin -= item.price;
+        d.spent = (d.spent || 0) + item.price;
+        d.ownedItems.push(key);
+        if (deco) { d.ownedDeco[key] = snapshotDeco(item); d.equipped[item.type] = key; }
+        await saveQuestData(d, { t: Date.now(), k: 'spend', n: item.price, w: `フリマ購入(自分の出品・収益0): ${item.title}` });
+        logMarketTx(item, 0, true);
+      } else if (deco) {
+        return window.toggleEquipItem(item.type, key);
+      }
+      if (deco) { renderShop(); renderHome(); return showToast(`👕「${item.title}」を着用しました！`); }
+      if (item.type === 'css') {
+        $('custom-css-input').value = item.code;
+        window.saveCustomCss();
+        showToast(`🎨 CSSテーマ「${item.title}」を適用しました！`);
+      } else {
+        await addDoc(collection(db, 'posts'), { title: `[着用] ${item.title}`, content: item.code, category: 'フリマ購入品', tags: ['購入品', item.seller], likes: [], comments: [], views: 0, author: currentUser, isFavorite: true, createdAt: Date.now() });
+        showToast(`📄「${item.title}」をあなたのホームに追加しました！`);
+        showScreen('screen-home');
+      }
+      renderShop();
+    },
+    // 出品の編集（出品者: 説明・価格・在庫 / 管理者: 種類・商品名・価格）
+    openMarketEdit: (docId, asAdmin) => {
+      const item = marketItems.find(x => x.docId === docId);
+      if (!item) return;
+      if (!asAdmin && item.seller !== currentUser) return;
+      marketEditCtx = { docId, asAdmin: !!asAdmin };
+      document.querySelectorAll('#market-edit-modal .me-admin-only').forEach(el => el.style.display = asAdmin ? 'block' : 'none');
+      document.querySelectorAll('#market-edit-modal .me-seller-only').forEach(el => el.style.display = asAdmin ? 'none' : 'block');
+      $('me-heading').textContent = asAdmin ? '出品を編集（管理者）' : '出品を編集';
+      $('me-type').value = item.type || 'html';
+      $('me-title').value = item.title || '';
+      $('me-desc').value = item.desc || '';
+      $('me-price').value = item.price;
+      $('me-stock').value = item.stock == null ? '' : item.stock;
+      $('market-edit-modal').style.display = 'flex';
+    },
+    closeMarketEdit: () => { marketEditCtx = null; $('market-edit-modal').style.display = 'none'; },
+    saveMarketEdit: async () => {
+      if (!marketEditCtx) return;
+      const { docId, asAdmin } = marketEditCtx;
+      const item = marketItems.find(x => x.docId === docId);
+      if (!item) return window.closeMarketEdit();
+      const price = parseInt($('me-price').value, 10);
+      const patch = {};
+      if (asAdmin) {
+        const ty = $('me-type').value, title = $('me-title').value.trim();
+        if (!title) return alert('商品名を入力してください');
+        if (!(price >= (isDeco(ty) ? DECO_MIN_PRICE : 1))) return alert(isDeco(ty) ? `称号・ネームカラー・投稿カードは ${DECO_MIN_PRICE} コイン以上にしてください` : '価格は1以上にしてください');
+        if (!isDeco(ty) && !item.code) return alert('この商品にはコードがないため、HTML/CSSには変更できません');
+        Object.assign(patch, { type: ty, title, price });
+        if (isDeco(ty) && ty !== item.type) patch.deco = defaultDeco(ty, title);
+      } else {
+        if (!(price >= (isDeco(item.type) ? DECO_MIN_PRICE : 1))) return alert(isDeco(item.type) ? `この商品は ${DECO_MIN_PRICE} コイン以上にしてください` : '価格は1以上にしてください');
+        const stockRaw = $('me-stock').value.trim();
+        let stock = null;
+        if (stockRaw !== '') {
+          stock = Math.floor(Number(stockRaw));
+          if (!(stock >= 0)) return alert('在庫数は0以上の整数にしてください（空欄で無制限）');
+        }
+        Object.assign(patch, { desc: $('me-desc').value.trim(), price, stock });
+      }
+      try {
+        await updateDoc(doc(db, 'market', docId), patch);
+        window.closeMarketEdit();
+        showToast('✏️ 出品を更新しました');
+      } catch { alert('更新に失敗しました（通信環境を確認してください）'); }
+    },
+    adminDeleteMarket: async docId => {
+      const item = marketItems.find(x => x.docId === docId);
+      if (!item || !confirm(`@${item.seller} の出品「${item.title}」を削除しますか？`)) return;
+      await deleteDoc(doc(db, 'market', docId));
+      alert('出品を削除しました');
+    },
+    deleteMarketItem: async docId => {
+      const item = marketItems.find(x => x.docId === docId);
+      if (item?.seller === currentUser && confirm(`出品中の「${item.title}」を取り下げますか？`)) {
+        await deleteDoc(doc(db, 'market', docId));
+        showToast('出品を取り下げました');
+      }
+    }
+  });
+
+  function getFilteredMarket() {
+    const q = ($('market-search')?.value || '').trim().toLowerCase(), ty = $('market-type-filter')?.value || '', sort = $('market-sort')?.value || 'newest';
+    return marketItems
+      .filter(x => (!ty || x.type === ty) && (!q || [x.title, x.desc, x.seller].join(' ').toLowerCase().includes(q)))
+      .sort((a, b) => sort === 'cheap' ? a.price - b.price : sort === 'expensive' ? b.price - a.price : sort === 'popular' ? (b.soldCount || 0) - (a.soldCount || 0) : (b.createdAt || 0) - (a.createdAt || 0));
+  }
+  window.renderShop = () => renderShop();
+
+  function renderShopHistory() {
+    const el = $('shop-history-list');
+    if (!el) return;
+    const mode = $('hist-mode')?.value || 'buy';
+    const rows = mode === 'buy' ? marketLogs.filter(l => l.buyer === currentUser) : marketLogs.filter(l => l.seller === currentUser && !l.self);
+    const total = rows.reduce((n, l) => n + (mode === 'buy' ? Number(l.price) || 0 : Number(l.revenue) || 0), 0);
+    $('shop-history-summary').textContent = mode === 'buy' ? `購入 ${rows.length}件 ／ 合計支払い 🪙${total}` : `売上 ${rows.length}件 ／ 合計収益 🪙${total}`;
+    el.innerHTML = rows.length ? rows.map(l => `<div class="user-card-item">
+      <div class="user-info-row"><strong>${MARKET_TYPE_LABEL[l.itemType] || '📄 HTML作品'}</strong> ${esc(l.itemTitle)}</div>
+      ${mode === 'buy'
+        ? `<div class="user-info-row">出品者: @${userDecoHtml(l.seller)}${l.self ? '（自分の出品）' : ''} ／ 支払い 🪙${l.price}</div>`
+        : `<div class="user-info-row">購入者: @${userDecoHtml(l.buyer)} ／ 価格 🪙${l.price} ／ 収益 🪙${l.revenue}</div>`}
+      <div class="user-info-row" style="font-size:12px;color:#888;">${l.createdAt ? new Date(l.createdAt).toLocaleString('ja-JP') : ''}</div>
+    </div>`).join('') : '<p style="text-align:center;color:#888;padding:20px;">履歴はありません（この機能の追加前の取引は記録されていません）</p>';
+  }
+  window.renderShopHistory = renderShopHistory;
+
+  function renderShop() {
+    updateWalletDisplays();
+    renderShopHistory();
+    const d = getLocalQuest(currentUser);
+
+    // 公式ショップ描画
+    const offEl = $('official-shop-list');
+    if (offEl) {
+      offEl.innerHTML = OFFICIAL_SHOP_ITEMS.map(item => {
+        const owned = d.ownedItems.includes(item.id);
+        const equipped = d.equipped[item.cat] === item.id;
+        const btn = owned
+          ? `<button type="button" class="${equipped ? 'btn-success' : 'btn-secondary'}" onclick="toggleEquipItem('${item.cat}','${item.id}')" style="margin:0;padding:8px;font-size:13px;">${equipped ? '✅ 装備中（外す）' : '装備する'}</button>`
+          : `<button type="button" onclick="buyOfficialItem('${item.id}')" style="margin:0;padding:8px;font-size:13px;">🪙 ${item.price} で購入</button>`;
+        return `<div class="shop-item-card">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px;">
+              <strong style="font-size:14px;">${esc(item.name)}</strong>
+              <span class="shop-price-tag">🪙 ${item.price}</span>
+            </div>
+            <p style="font-size:12px;color:#666;margin:0;">${esc(item.desc)}</p>
+          </div>
+          ${btn}
+        </div>`;
+      }).join('');
+    }
+
+    // フリマで買った装飾（出品が取り下げられても、ここから着脱できる）
+    const ownEl = $('owned-deco-list');
+    if (ownEl) {
+      const entries = Object.entries(d.ownedDeco || {}).filter(([k, o]) => /^m_[A-Za-z0-9]+$/.test(k) && isDeco(o?.cat) && d.ownedItems.includes(k));
+      $('owned-deco-wrap').style.display = entries.length ? 'block' : 'none';
+      ownEl.innerHTML = entries.map(([key, o]) => {
+        const eqd = d.equipped[o.cat] === key;
+        return `<div class="shop-item-card">
+          <div>
+            <div style="font-size:11px;color:#007aff;font-weight:bold;">${MARKET_TYPE_LABEL[o.cat]}</div>
+            <strong style="font-size:14px;">${esc(o.name || '装飾')}</strong>
+            <div style="margin-top:6px;">${decoPreviewHtml(o)}</div>
+          </div>
+          <button type="button" class="${eqd ? 'btn-success' : 'btn-secondary'}" onclick="toggleEquipItem('${o.cat}','${key}')" style="margin:0;padding:8px;font-size:13px;">${eqd ? '✅ 装備中（外す）' : '装備する'}</button>
+        </div>`;
+      }).join('');
+    }
+
+    // フリマ描画
+    const mktEl = $('market-shop-list');
+    if (mktEl) {
+      const list = getFilteredMarket();
+      mktEl.innerHTML = list.length ? list.map(item => {
+        const deco = isDeco(item.type), key = 'm_' + item.docId;
+        const isMine = item.seller === currentUser;
+        const owned = d.ownedItems.includes(key);
+        const bought = (item.buyers ?? []).includes(currentUser) || (deco && owned);
+        const soldOut = item.stock != null && item.stock <= 0;
+        const equippedNow = deco && d.equipped[item.type] === key;
+        const sm = 'margin:0;padding:8px;font-size:12px;flex:1 1 auto;';
+        let btns = '';
+        if (isMine) {
+          btns += `<button type="button" class="${equippedNow ? 'btn-success' : ''}" onclick="wearOwnMarketItem('${item.docId}')" style="${sm}">${owned ? (equippedNow ? '✅ 着用中（外す）' : '👕 着用する') : `👕 着用（一度購入 🪙${item.price}・収益0）`}</button>`;
+          btns += `<button type="button" class="btn-secondary" onclick="openMarketEdit('${item.docId}',false)" style="${sm}">✏️ 編集</button>`;
+          btns += `<button type="button" class="btn-danger" onclick="deleteMarketItem('${item.docId}')" style="${sm}">出品を取り下げる</button>`;
+        } else if (deco && bought) {
+          btns = `<button type="button" class="${equippedNow ? 'btn-success' : 'btn-secondary'}" onclick="buyMarketItem('${item.docId}')" style="${sm}">${equippedNow ? '✅ 着用中（外す）' : '👕 着用する（購入済み）'}</button>`;
+        } else if (bought) {
+          btns = `<button type="button" class="btn-success" onclick="buyMarketItem('${item.docId}')" style="${sm}">✅ 購入済み（もう一度使う）</button>`;
+        } else if (soldOut) {
+          btns = `<button type="button" class="btn-secondary" disabled style="${sm}">売り切れ</button>`;
+        } else {
+          btns = `<button type="button" onclick="buyMarketItem('${item.docId}')" style="${sm}">🪙 ${item.price} で購入する</button>`;
+        }
+        const preview = deco ? `<div style="margin:6px 0;">${decoPreviewHtml({ cat: item.type, badge: item.deco?.badge, color: item.deco?.color })}</div>` : '';
+        return `<div class="shop-item-card">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <span style="font-size:11px;color:#007aff;font-weight:bold;">${MARKET_TYPE_LABEL[item.type] || '📄 HTML作品'}</span>
+              <span class="shop-price-tag">🪙 ${item.price}</span>
+            </div>
+            <div style="font-weight:bold;font-size:14px;margin-bottom:4px;">${esc(item.title)}</div>
+            ${preview}
+            <p style="font-size:12px;color:#666;margin-bottom:6px;">${esc(item.desc || '説明なし')}</p>
+            <div style="font-size:11px;color:#888;">出品者: @${userDecoHtml(item.seller)} ｜ 売上: ${item.soldCount || 0}個 ｜ 在庫: ${item.stock == null ? '無制限' : item.stock}${deco ? ' ｜ ※収益なし' : ''}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">${btns}</div>
+        </div>`;
+      }).join('') : `<p style="grid-column:1/-1;text-align:center;color:#888;padding:20px;">${marketItems.length ? '条件に合う商品がありません。' : '現在フリマに出品されている商品はありません。「出品する」タブから最初の商品を売ってみよう！'}</p>`;
+    }
+  }
+
+  Object.assign(window, {
+    handleFileSelect: e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!$('html-title-input').value) $('html-title-input').value = file.name;
+      file.text().then(txt => { $('html-code-input').value = txt; });
+    },
+    closeOversizeModal: () => { pendingOversizeData = null; $('oversize-modal').style.display = 'none'; },
+    openOversizePreview: () => {
+      if (!pendingOversizeData) return;
+      const { title, content } = pendingOversizeData;
+      window.closeOversizeModal();
+      activeSocialPostId = null;
+      $('modal-title').textContent = `${title}（ローカル限定プレビュー）`;
+      $('modal-like-btn').style.display = $('modal-comment-toggle').style.display = 'none';
+      window.toggleCommentPanel(false);
+      $('modal-dl-btn').onclick = () => triggerDownload(title, content);
+      flashAiNotice('🔒 容量オーバーのため掲示板には保存せず、自分だけのプレビュー画面で開いています');
+      $('view-modal').style.display = 'flex';
+      $('modal-iframe').srcdoc = content;
+    },
+    addHtmlContent: async () => {
+      if (guardReadOnly()) return;
+      const title = $('html-title-input').value.trim() || $('html-file-input').files[0]?.name || '無題のHTML';
+      const content = $('html-code-input').value.trim();
+      if (!content) return alert('コードを入力するかファイルを選択してください');
+
+      const bytes = new TextEncoder().encode(content).length;
+      if (bytes > 950 * 1024) {
+        pendingOversizeData = { title, content };
+        $('oversize-msg').innerHTML = `入力されたHTMLのサイズ（約 <strong>${Math.round(bytes / 1024)} KB</strong>）がFirestoreの保存上限（約950 KB）を超えているため、掲示板への投稿・ホームへの追加ができません。<br><br><strong>「開く」</strong>を選ぶと、投稿・ホーム追加はせず<strong>自分だけのプレビュー画面</strong>でそのまま開きます。`;
+        return $('oversize-modal').style.display = 'flex';
+      }
+
+      const payload = {
+        title, content,
+        password: $('html-password-input').value,
+        passwordMode: $('html-password-mode').value || 'both',
+        category: $('html-category-input').value.trim(),
+        tags: $('html-tags-input').value.split(',').map(t => t.trim()).filter(Boolean)
+      };
+
+      try {
+        if (editingDocId) {
+          await updateDoc(doc(db, 'posts', editingDocId), { ...payload, updatedAt: Date.now() });
+          alert(`「${title}」を更新しました（バージョン更新）`);
+          window.cancelEditHtml();
+        } else {
+          await addDoc(collection(db, 'posts'), { ...payload, likes: [], comments: [], views: 0, author: currentUser, isFavorite: false, createdAt: Date.now() });
+          await trackQuest('post', 1);
+          alert(`「${title}」を追加しました！`);
+          ['html-title-input', 'html-code-input', 'html-password-input', 'html-category-input', 'html-tags-input', 'html-file-input'].forEach(i => $(i).value = '');
+          $('html-password-mode').value = 'both';
+        }
+      } catch (e) {
+        String(e?.message).includes('maximum allowed size') ? (pendingOversizeData = { title, content }, $('oversize-modal').style.display = 'flex') : alert('投稿エラー: ' + e.message);
+      }
+    },
+    startEditHtml: (e, id) => {
+      e.stopPropagation();
+      const item = htmlList.find(x => x.docId === id);
+      if (guardReadOnly() || !item) return;
+      editingDocId = id;
+      $('html-title-input').value = item.title;
+      $('html-code-input').value = item.content;
+      $('html-password-input').value = item.password || '';
+      $('html-password-mode').value = item.passwordMode || 'both';
+      $('html-category-input').value = item.category || '';
+      $('html-tags-input').value = (item.tags ?? []).join(', ');
+      $('post-form-title-label').textContent = '1. 表示タイトル (編集モード)';
+      $('post-submit-btn').textContent = '更新（バージョンを上書き）';
+      $('post-cancel-edit-btn').style.display = 'block';
+      scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    cancelEditHtml: () => {
+      editingDocId = null;
+      ['html-title-input', 'html-code-input', 'html-password-input', 'html-file-input'].forEach(i => $(i).value = '');
+      $('html-password-mode').value = 'both';
+      $('post-form-title-label').textContent = '1. 表示タイトル';
+      $('post-submit-btn').textContent = '追加・投稿する';
+      $('post-cancel-edit-btn').style.display = 'none';
+    }
+  });
+
+  // メール・ニュース・モーダル・アカウント・管理者機能
+  const updateRecipientSelect = () => {
+    const sel = $('mail-recipient-select'), cur = sel.value;
+    sel.innerHTML = '<option value="">宛先を選択してください</option>' + users.filter(u => u.id !== currentUser).map(u => `<option value="${esc(u.id)}">@${esc(u.id)}</option>`).join('');
+    sel.value = cur;
+  };
+
+  window.sendMail = async () => {
+    if (guardReadOnly()) return;
+    const to = $('mail-recipient-select').value, body = $('mail-body-input').value.trim();
+    const coin = Math.floor(Number($('mail-coin-input').value) || 0);
+    if (!to) return alert('宛先を選択してください');
+    if (coin < 0) return alert('コインは1以上で指定してください');
+    if (!body && coin < 1) return alert('メッセージ本文を入力するか、送るコインを指定してください');
+
+    if (coin > 0) {
+      const from = users.find(x => x.id === currentUser), dest = users.find(x => x.id === to);
+      if (!from || !dest) return alert('ユーザーが見つかりません');
+      if (!confirm(`@${to} に 🪙${coin} を送金します。よろしいですか？`)) return;
+      try {
+        const qa = await runTransaction(db, async tx => {
+          const a = await tx.get(doc(db, 'users', from.docId)), b = await tx.get(doc(db, 'users', dest.docId));
+          if (!a.exists() || !b.exists()) throw Error('アカウントが見つかりません');
+          const qa = normalizeQuestData({ ...defaultQuestData(), ...(a.data().questData || {}) });
+          const qb = normalizeQuestData({ ...defaultQuestData(), ...(b.data().questData || {}) });
+          if ((qa.coin || 0) < coin) throw Error('コインが足りません');
+          qa.coin -= coin; qa.spent = (qa.spent || 0) + coin;
+          qb.coin = (qb.coin || 0) + coin; qb.earned = (qb.earned || 0) + coin;
+          qa.updatedAt = qb.updatedAt = Date.now();
+          tx.update(doc(db, 'users', from.docId), { questData: qa });
+          tx.update(doc(db, 'users', dest.docId), { questData: qb });
+          return qa;
+        });
+        const local = getLocalQuest(currentUser);
+        Object.assign(local, { coin: qa.coin, spent: qa.spent, earned: Math.max(local.earned || 0, qa.earned || 0), updatedAt: qa.updatedAt, dirty: false });
+        localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify(local));
+        syncDopamyuWallet(local, { t: Date.now(), k: 'spend', n: coin, w: `メール送金: @${to}` });
+        updateWalletDisplays();
+      } catch (e) { return alert('送金に失敗しました：' + e.message); }
+    }
+
+    await addDoc(collection(db, 'mails'), { from: currentUser, to, body, coin, createdAt: Date.now() });
+    $('mail-body-input').value = '';
+    $('mail-coin-input').value = '';
+    alert(coin > 0 ? `@${to} にメールと 🪙${coin} を送信しました！` : `@${to} にメールを送信しました！`);
+  };
+
+  const renderMails = () => {
+    const my = mailList.filter(m => m.to === currentUser || m.from === currentUser);
+    $('mail-list').innerHTML = my.length ? my.map(m => {
+      const rx = m.to === currentUser;
+      const coin = Number(m.coin) || 0;
+      return `<div class="mail-card-item" style="border-color:${rx ? '#34c759' : '#007aff'}">
+        <div class="mail-info-row"><strong>${rx ? '📨 差出人:' : '📤 宛先:'}</strong> @${userDecoHtml(rx ? m.from : m.to)}</div>
+        ${coin > 0 ? `<div class="mail-info-row" style="font-weight:bold;color:#b25e00;">🪙 ${coin} コイン${rx ? 'を受け取りました' : 'を送りました'}</div>` : ''}
+        ${m.body ? `<div class="mail-info-row" style="white-space:pre-wrap;margin:10px 0;">${esc(m.body)}</div>` : ''}
+        <div style="font-size:11px;color:#8e8e93;text-align:right;">${new Date(m.createdAt).toLocaleString('ja-JP')}</div>
+      </div>`;
+    }).join('') : '<p style="text-align:center;color:#8e8e93;padding:20px;">受信・送信したメールはありません</p>';
+  };
+
+  window.togglePreviewViewport = () => {
+    isMobileViewport = !isMobileViewport;
+    $('modal-viewport-wrap').classList.toggle('mobile-preview', isMobileViewport);
+    $('modal-viewport-btn').textContent = isMobileViewport ? '💻' : '📱';
+  };
+
+  async function openHtmlModal(id) {
+    const item = htmlList.find(x => x.docId === id);
+    if (!item || !verifyPwd(item, '閲覧')) return;
+    $('modal-title').textContent = item.title;
+    $('modal-like-btn').style.display = $('modal-comment-toggle').style.display = 'inline-block';
+    activeSocialPostId = id;
+    $('post-comment-input').value = '';
+    window.toggleCommentPanel(false);
+    renderPostSocial(item);
+    $('modal-dl-btn').onclick = e => window.downloadHtmlFile(e, id);
+    flashAiNotice('🤖 AI検知: 埋め込み・動画を検出したため、フル画面表示に切り替えました');
+    $('view-modal').style.display = 'flex';
+    $('modal-iframe').srcdoc = item.content;
+    updateDoc(doc(db, 'posts', id), { views: increment(1) }).catch(() => {});
+    await trackQuest('view', 1);
+  }
+
+  window.openHtmlModal = openHtmlModal;
+  window.closeModal = () => { clearTimeout(aiNoticeTimer); $('ai-notice').style.display = 'none'; $('view-modal').style.display = 'none'; $('modal-iframe').srcdoc = ''; window.toggleCommentPanel(false); activeSocialPostId = null; };
+
+  function openNewsModal(id) {
+    const item = newsList.find(x => x.docId === id);
+    if (!item) return;
+    $('news-modal-title').textContent = item.title;
+    $('news-modal-date').textContent = new Date(item.createdAt).toLocaleString('ja-JP');
+    $('news-modal-body').textContent = item.body;
+    $('news-modal-link-box').innerHTML = item.link ? `<a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer" style="color:#007aff;word-break:break-all;">🔗 関連リンクを開く</a>` : '';
+    $('news-modal').style.display = 'flex';
+  }
+  window.closeNewsModal = () => { $('news-modal').style.display = 'none'; };
+
+  let renderAccount = () => {
+    $('account-current-id').textContent = currentUser || '';
+    $('custom-css-input').value = localStorage.getItem('app_custom_css') || '';
+    updateWalletDisplays();
+    renderSharedThemes();
+  };
+
+  window.changeUserId = async () => {
+    const newId = $('new-id-input').value.trim();
+    if (guardReadOnly() || !newId) return;
+    if (users.some(u => u.id === newId)) return alert('そのIDは既に使われています');
+    const u = users.find(x => x.id === currentUser);
+    if (!u) return;
+    const cache = getLocalQuest(currentUser);
+    await updateDoc(doc(db, 'users', u.docId), { id: newId });
+    localStorage.removeItem(CACHE_PREFIX + currentUser);
+    localStorage.setItem('app_current_user', currentUser = newId);
+    localStorage.setItem(CACHE_PREFIX + newId, JSON.stringify(cache));
+    $('new-id-input').value = '';
+    renderAccount();
+    alert('IDを変更しました');
+  };
+
+  // 管理者機能
+  Object.assign(window, {
+    openAdminAuth: () => { showScreen('screen-admin'); $('admin-auth').style.display = 'block'; $('admin-content').style.display = 'none'; $('admin-pass').value = ''; },
+    checkAdminPass: async () => {
+      const pass = $('admin-pass').value;
+      const email = prompt('管理者のメールアドレス', localStorage.getItem('admin_email') || '');
+      if (!email || !pass) return;
+      try {
+        await signInWithEmailAndPassword(auth, email.trim(), pass);
+        localStorage.setItem('admin_email', email.trim());
+        $('admin-auth').style.display = 'none'; $('admin-content').style.display = 'block'; renderAdminLists();
+      } catch (e) { alert('ログインできませんでした'); }
+    },
+    showAdminTab: tab => ['block', 'edit', 'news', 'comments', 'quests', 'gifts', 'mails', 'market'].forEach(t => $('admin-tab-' + t).style.display = t === tab ? 'block' : 'none'),
+    addNewsContent: async () => {
+      const [title, body, link] = ['admin-news-title', 'admin-news-body', 'admin-news-link'].map(i => $(i).value.trim());
+      if (!title || !body) return alert('ニュースのタイトルと本文を入力してください');
+      await addDoc(collection(db, 'news'), { title, body, link: link || null, createdAt: Date.now() });
+      ['admin-news-title', 'admin-news-body', 'admin-news-link'].forEach(i => $(i).value = '');
+      alert(`ニュース「${title}」を投稿しました！`);
+    },
+    deletePostComment: async (postId, idx) => {
+      const post = htmlList.find(x => x.docId === postId);
+      const target = post?.comments?.[idx];
+      if (!target || !confirm(`次のコメントを削除しますか？\n投稿者：${target.author || 'ユーザー'}\nコメント：${String(target.text).slice(0, 80)}`)) return;
+      const comments = post.comments.filter((_, i) => i !== idx);
+      await updateDoc(doc(db, 'posts', postId), { comments });
+      alert('コメントを削除しました。');
+    },
+    setBlockTime: async (docId, uid) => {
+      const [d, h, m] = ['日数（日）', '時間', '分数（分）'].map(l => parseInt(prompt(`ブロックする「${l}」を入力してください:`, '0')) || 0);
+      const ms = ((d * 24 + h) * 60 + m) * 60000;
+      if (ms <= 0) return alert('1分以上の時間を設定してください');
+      await updateDoc(doc(db, 'users', docId), { blockedUntil: Date.now() + ms });
+      alert(`ユーザー「${uid}」を ${d}日 ${h}時間 ${m}分 ブロックしました`);
+    },
+    unblockUser: async (docId, uid) => { await updateDoc(doc(db, 'users', docId), { blockedUntil: null }); alert(`ユーザー「${uid}」のブロックを解除しました`); },
+    forceRenameUser: async (docId, oldId) => {
+      const newId = prompt(`「${oldId}」の新しい名前(ID)を入力してください:`);
+      if (!newId || users.some(u => u.id === newId)) return newId && alert('そのIDは既に使われています');
+      await updateDoc(doc(db, 'users', docId), { id: newId });
+      if (currentUser === oldId) localStorage.setItem('app_current_user', currentUser = newId);
+      alert('名前を変更しました');
+    },
+    toggleUserReadOnly: async (docId, uid, ro) => { await updateDoc(doc(db, 'users', docId), { readOnly: !ro }); alert(`ユーザー「${uid}」を${ro ? '編集可能' : '閲覧のみ'}にしました。`); },
+    deleteUserAccount: async (docId, uid) => { if (confirm(`本当にユーザー「${uid}」のアカウントを削除しますか？`)) { await deleteDoc(doc(db, 'users', docId)); alert('削除しました。'); } },
+    renameHtml: async docId => { const n = prompt('新しいファイル名を入力してください:'); if (n) await updateDoc(doc(db, 'posts', docId), { title: n }); },
+    deleteHtml: async docId => { if (confirm('本当に削除しますか？')) await deleteDoc(doc(db, 'posts', docId)); },
+    deleteNews: async docId => { if (confirm('このニュースを削除しますか？')) await deleteDoc(doc(db, 'news', docId)); },
+    deleteMail: async docId => { if (confirm('このメールを削除しますか？（送金済みのコインは戻りません）')) await deleteDoc(doc(db, 'mails', docId)); }
+  });
+
+  function renderAdminLists() {
+    $('admin-user-list').innerHTML = users.length ? users.map(u => {
+      const blk = u.blockedUntil > Date.now(), qd = u.questData ?? { xp: 0, coin: 0 };
+      return `<div class="user-card-item">
+        <div class="user-info-row"><strong>ID (名前):</strong> ${esc(u.id)} ${blk ? '<span style="color:red;">(ブロック中)</span>' : ''} ${u.readOnly ? '<span style="color:#6f42c1;">(閲覧のみ)</span>' : ''}</div>
+        <div class="user-info-row"><strong>ステータス:</strong> Lv.${calcLevel(qd.xp)} / 🪙${qd.coin || 0} / ✨${qd.xp || 0}XP</div>
+        <div class="user-info-row"><strong>パスワード:</strong> ${esc(u.pass)} / <strong>Gmail:</strong> ${esc(u.email)}</div>
+        <div class="user-actions">
+          <button onclick="forceRenameUser('${u.docId}','${esc(u.id)}')">名前変更</button>
+          ${blk ? `<button class="btn-secondary" onclick="unblockUser('${u.docId}','${esc(u.id)}')">解除</button>` : `<button class="btn-danger" onclick="setBlockTime('${u.docId}','${esc(u.id)}')">ブロック</button>`}
+          <button class="readonly-toggle" onclick="toggleUserReadOnly('${u.docId}','${esc(u.id)}',${!!u.readOnly})">${u.readOnly ? '編集可能にする' : '閲覧のみ'}</button>
+          <button class="btn-danger" onclick="deleteUserAccount('${u.docId}','${esc(u.id)}')">削除</button>
+        </div>
+      </div>`;
+    }).join('') : '<p style="text-align:center;color:#888;">登録ユーザーはいません</p>';
+
+    $('admin-html-list').innerHTML = htmlList.map(x => `<div class="list-item"><span>${esc(x.title)} (👀${x.views || 0})</span><div class="list-item-controls"><button onclick="renameHtml('${x.docId}')">名前変更</button><button class="btn-danger" onclick="deleteHtml('${x.docId}')">削除</button></div></div>`).join('');
+    $('admin-news-list').innerHTML = newsList.length ? newsList.map(x => `<div class="list-item"><span>${esc(x.title)}</span><div class="list-item-controls"><button class="btn-danger" onclick="deleteNews('${x.docId}')">削除</button></div></div>`).join('') : '<p style="text-align:center;color:#888;">配信中のニュースはありません</p>';
+
+    const allComments = htmlList.flatMap(post => (post.comments ?? []).map((comment, index) => ({ post, comment, index }))).sort((a, b) => (b.comment.createdAt || 0) - (a.comment.createdAt || 0));
+    $('admin-comment-list').innerHTML = allComments.length ? allComments.map(({ post, comment, index }) => `
+      <div class="user-card-item">
+        <div class="user-info-row"><strong>投稿：</strong>${esc(post.title || '無題')} / <strong>投稿者：</strong>${esc(comment.author || 'ユーザー')}</div>
+        <div class="user-info-row" style="white-space:pre-wrap;overflow-wrap:anywhere;">${esc(comment.text)}</div>
+        <div class="user-info-row" style="font-size:12px;color:#888;">${comment.createdAt ? new Date(comment.createdAt).toLocaleString('ja-JP') : '日時不明'}</div>
+        <button class="btn-danger" onclick="deletePostComment('${post.docId}',${index})">このコメントを削除</button>
+      </div>`).join('') : '<p style="text-align:center;color:#888;padding:20px;">コメントはまだありません。</p>';
+    renderAdminMails();
+    renderAdminMarket();
+  }
+
+  function renderAdminMails() {
+    const el = $('admin-mail-list');
+    if (!el) return;
+    el.innerHTML = mailList.length ? mailList.map(m => `<div class="user-card-item">
+      <div class="user-info-row"><strong>送信者:</strong> @${esc(m.from)} → <strong>宛先:</strong> @${esc(m.to)}</div>
+      ${Number(m.coin) > 0 ? `<div class="user-info-row">🪙 ${Number(m.coin)} コイン送金</div>` : ''}
+      <div class="user-info-row" style="white-space:pre-wrap;">${esc(m.body || '（本文なし）')}</div>
+      <div class="user-info-row" style="font-size:12px;color:#888;">${m.createdAt ? new Date(m.createdAt).toLocaleString('ja-JP') : '日時不明'}</div>
+      <button class="btn-danger" onclick="deleteMail('${m.docId}')">このメールを削除</button>
+    </div>`).join('') : '<p style="text-align:center;color:#888;padding:20px;">メールはまだありません。</p>';
+  }
+
+  function renderAdminMarket() {
+    const el = $('admin-market-list');
+    if (!el) return;
+    el.innerHTML = marketItems.length ? marketItems.map(x => `<div class="user-card-item">
+      <div class="user-info-row"><strong>${MARKET_TYPE_LABEL[x.type] || '📄 HTML作品'}</strong> ${esc(x.title)}</div>
+      <div class="user-info-row">🪙${x.price} ／ 出品者: @${esc(x.seller)} ／ 売上: ${x.soldCount || 0}個 ／ 在庫: ${x.stock == null ? '無制限' : x.stock}</div>
+      <div class="user-actions">
+        <button onclick="openMarketEdit('${x.docId}',true)">編集</button>
+        <button class="btn-danger" onclick="adminDeleteMarket('${x.docId}')">削除</button>
+      </div>
+    </div>`).join('') : '<p style="text-align:center;color:#888;padding:20px;">出品中の商品はありません。</p>';
+  }
+
+  // ===== 統合機能 v608 =====
+  let customQuests=[], giftCodes=[];
+  onSnapshot(query(collection(db,'marketLogs'),orderBy('createdAt','desc')),snap=>{marketLogs=snap.docs.map(x=>({docId:x.id,...x.data()}));renderShopHistory();});
+  onSnapshot(collection(db,'customQuests'), snap=>{customQuests=snap.docs.map(x=>({docId:x.id,...x.data()}));renderCustomQuestAdmin();renderQuestList();try{updateQuestBadges();}catch{}});
+  onSnapshot(collection(db,'giftCodes'), snap=>{giftCodes=snap.docs.map(x=>({docId:x.id,...x.data()}));renderGiftAdmin();});
+  function renderCustomQuestAdmin(){
+    const el=$('admin-custom-quests'); if(!el)return;
+    el.innerHTML=customQuests.map(q=>`<div class="list-item"><span>${esc(q.title)}（${q.cat==='daily'?'デイリー':'累計'} / ${esc(q.type)} ${q.target} / 🪙${q.coin} ✨${q.xp}）</span><button class="btn-danger" onclick="deleteCustomQuest('${q.docId}')">削除</button></div>`).join('')||'<p>追加クエストはありません。</p>';
+  }
+  function renderGiftAdmin(){
+    const el=$('admin-gift-list'); if(!el)return;
+    el.innerHTML=giftCodes.map(g=>`<div class="list-item"><span>${esc(g.code)} / 🪙${g.coin} / ${g.usedCount||0}/${g.limit||1}回</span><button class="btn-danger" onclick="deleteGiftCode('${g.docId}')">削除</button></div>`).join('');
+  }
+  function claimableQuests(d = getLocalQuest(currentUser)) {
+    const out = [];
+    BBS_QUESTS.forEach(q => {
+      const cur = (q.cat === 'daily' ? d.dailyCounts : d.totalCounts)[q.type] || 0, list = q.cat === 'daily' ? d.dailyClaimed : d.totalClaimed;
+      if (!list.includes(q.id) && cur >= q.target) out.push({ q, id: q.id, list });
+    });
+    customQuests.forEach(q => {
+      const cur = (q.cat === 'daily' ? d.dailyCounts : d.totalCounts)[q.type] || 0, list = q.cat === 'daily' ? d.dailyClaimed : d.totalClaimed;
+      if (!list.includes(q.docId) && cur >= q.target) out.push({ q, id: q.docId, list });
+    });
+    return out;
+  }
+  function updateQuestBadges() {
+    if (!currentUser) return;
+    const n = claimableQuests().length;
+    ['quest-dot-shop', 'quest-dot-account'].forEach(id => { const e = $(id); if (e) e.style.display = n ? 'block' : 'none'; });
+    const b = $('claim-all-btn');
+    if (b) {
+      b.textContent = n ? `🎁 まとめて受け取る（${n}件）` : '🎁 まとめて受け取る（受取可能なし）';
+      b.disabled = !n;
+      b.style.display = activeQuestTab === 'mp3' ? 'none' : 'block';
+    }
+  }
+  window.claimAllQuests = async () => {
+    if (!currentUser || guardReadOnly()) return;
+    const d = getLocalQuest(currentUser), items = claimableQuests(d);
+    if (!items.length) return showToast('受け取れる報酬はありません');
+    let coin = 0, xp = 0;
+    items.forEach(({ q, id, list }) => { list.push(id); coin += Number(q.coin) || 0; xp += Number(q.xp) || 0; });
+    Object.assign(d, { xp: (d.xp || 0) + xp, coin: (d.coin || 0) + coin, earned: (d.earned || 0) + coin });
+    await saveQuestData(d, { t: Date.now(), k: 'coin', n: coin, w: `クエスト一括受取（${items.length}件 / +${xp}XP）` });
+    renderQuestList();
+    showToast(`🎉 ${items.length}件の報酬をまとめて受け取りました！ 🪙+${coin} / ✨+${xp} XP`);
+  };
+  function allQuestDefinitions(){return [...BBS_QUESTS,...customQuests.map(q=>({...q,id:q.docId}))];}
+  const baseRenderQuestList=renderQuestList;
+  renderQuestList=()=>{
+    try{updateQuestBadges();}catch{}
+    if(activeQuestTab!=='mp3'){baseRenderQuestList();const d=getLocalQuest(currentUser);const extra=customQuests.filter(q=>q.cat===activeQuestTab).map(q=>{const cur=((q.cat==='daily'?d.dailyCounts:d.totalCounts)[q.type]||0),list=q.cat==='daily'?d.dailyClaimed:d.totalClaimed,claimed=list.includes(q.docId),ready=!claimed&&cur>=q.target;return `<div class="quest-item ${claimed?'done':''}"><div class="quest-item-header"><span>${esc(q.title)}</span><span class="quest-reward-badge">🪙+${q.coin} / ✨+${q.xp}XP</span></div><div>${cur} / ${q.target}</div><button onclick="claimCustomQuest('${q.docId}')">${claimed?'受取済み':ready?'報酬を受け取る':'進行中'}</button></div>`}).join('');$('quest-list-container').insertAdjacentHTML('beforeend',extra);return;}
+    const u=users.find(x=>x.id===currentUser), mp=u?.mp3Data||{};
+    const q=mp.Q||{}, cat=mp.questCatalog||[], claimed=q.claimed||{};
+    $('quest-list-container').innerHTML=`<p style="font-size:12px;color:#666;margin-bottom:8px;">MP3側の進捗・報酬受取状況・コイン履歴（dopamyu-quest-v1）</p>
+      <div class="quest-summary-box"><div>🪙 ${q.coin||0}</div><div>✨ ${q.xp||0} XP</div><div>🎁 ${Object.values(claimed).filter(Boolean).length} 受取</div></div>
+      ${cat.map(x=>{const c=Number(x.progress)||0,done=!!x.claimed||!!claimed[x.id];return `<div class="quest-item ${done?'done':''}"><div class="quest-item-header"><span>${esc(x.name||x.id)}</span><span class="quest-reward-badge">🪙+${x.coin||0} / ✨+${x.xp||0}</span></div><div>${esc(x.desc||'')}</div><div class="quest-progress-bar"><div class="quest-progress-fill" style="width:${Math.min(100,Math.round(c/Math.max(1,x.n||1)*100))}%"></div></div><small>${c} / ${x.n||1} ${done?'・受取済み':''}</small></div>`}).join('')||'<p>MP3アプリから一度同期すると、クエスト一覧が表示されます。</p>'}
+      <h3>コイン増減履歴</h3>${(q.hist||[]).slice(0,100).map(h=>`<div class="list-item"><span>${esc(h.w||h.k)}<br><small>${h.t?new Date(h.t).toLocaleString('ja-JP'):''}</small></span><b>${Number(h.n)>0?'+':''}${Number(h.n)||0}</b></div>`).join('')||'<p>履歴はありません。</p>'}`;
+  };
+  window.claimCustomQuest=async id=>{const q=customQuests.find(x=>x.docId===id);if(!q)return;const d=getLocalQuest(currentUser),list=q.cat==='daily'?d.dailyClaimed:d.totalClaimed,cur=(q.cat==='daily'?d.dailyCounts:d.totalCounts)[q.type]||0;if(list.includes(id)||cur<q.target)return alert('まだ達成していません');list.push(id);d.coin+=q.coin;d.earned+=q.coin;d.xp+=q.xp;await saveQuestData(d,{t:Date.now(),k:'coin',n:q.coin,w:'オリジナルクエスト '+q.title});renderQuestList();};
+  window.createCustomQuest=async()=>{
+    const title=$('cq-title').value.trim(),cat=$('cq-cat').value,type=$('cq-type').value.trim(),target=Number($('cq-target').value),coin=Number($('cq-coin').value),xp=Number($('cq-xp').value);
+    if(!title||!type||target<1||coin<0||xp<0)return alert('各項目を正しく入力してください');
+    await addDoc(collection(db,'customQuests'),{title,cat,type,target,coin,xp,createdAt:Date.now()});
+    ['cq-title','cq-type','cq-target','cq-coin','cq-xp'].forEach(id=>$(id).value='');alert('クエストを追加しました');
+  };
+  window.deleteCustomQuest=async id=>{if(confirm('このクエストを削除しますか？'))await deleteDoc(doc(db,'customQuests',id));};
+  window.createGiftCode=async()=>{
+    const code=$('gift-code-new').value.trim().toUpperCase(),coin=Number($('gift-coin-new').value),limit=Math.max(1,Number($('gift-limit-new').value)||1);
+    if(!code||coin<1)return alert('合言葉と報酬コインを入力してください');
+    const exists=giftCodes.some(g=>String(g.code).toUpperCase()===code);if(exists)return alert('同じコードが既にあります');
+    await addDoc(collection(db,'giftCodes'),{code,coin,limit,usedCount:0,claimedBy:[],createdAt:Date.now()});
+    $('gift-code-new').value='';$('gift-coin-new').value='';alert('ギフトコードを発行しました');
+  };
+  window.deleteGiftCode=async id=>{if(confirm('このギフトコードを削除しますか？'))await deleteDoc(doc(db,'giftCodes',id));};
+  window.redeemGiftCode=async()=>{
+    if(!currentUser||guardReadOnly())return;
+    const code=$('gift-code-input').value.trim().toUpperCase(),g=giftCodes.find(x=>String(x.code).toUpperCase()===code);
+    if(!g)return alert('コードが見つかりません');
+    if((g.claimedBy||[]).includes(currentUser))return alert('このコードは受取済みです');
+    if((g.usedCount||0)>=(g.limit||1))return alert('利用上限に達しています');
+    const u=users.find(x=>x.id===currentUser);if(!u)return;
+    try{await runTransaction(db,async tx=>{const gr=await tx.get(doc(db,'giftCodes',g.docId));const ur=await tx.get(doc(db,'users',u.docId));if(!gr.exists()||!ur.exists())throw Error('データがありません');const gd=gr.data(),claimed=gd.claimedBy||[];if(claimed.includes(currentUser)||gd.usedCount>=(gd.limit||1))throw Error('受取済みまたは上限');const q=normalizeQuestData({...defaultQuestData(),...(ur.data().questData||{})});q.coin+=gd.coin;q.earned+=gd.coin;q.updatedAt=Date.now();tx.update(doc(db,'users',u.docId),{questData:q});tx.update(doc(db,'giftCodes',g.docId),{usedCount:(gd.usedCount||0)+1,claimedBy:[...claimed,currentUser]});});$('gift-code-input').value='';window.closeGiftModal();alert('ギフト報酬を受け取りました！');}catch(e){alert('受取に失敗しました：'+e.message)}
+  };
+  window.sendCoins=async()=>{
+    if(!currentUser||guardReadOnly())return;
+    const to=$('transfer-to').value.trim(),amount=Math.floor(Number($('transfer-amount').value));
+    if(!to||to===currentUser||amount<1)return alert('送金先と正しい金額を入力してください');
+    const from=users.find(x=>x.id===currentUser),dest=users.find(x=>x.id===to);if(!from||!dest)return alert('ユーザーが見つかりません');
+    try{await runTransaction(db,async tx=>{const a=await tx.get(doc(db,'users',from.docId)),b=await tx.get(doc(db,'users',dest.docId));if(!a.exists()||!b.exists())throw Error('アカウントなし');const qa=normalizeQuestData({...defaultQuestData(),...(a.data().questData||{})}),qb=normalizeQuestData({...defaultQuestData(),...(b.data().questData||{})});if(qa.coin<amount)throw Error('コイン不足');qa.coin-=amount;qa.spent+=amount;qb.coin+=amount;qb.earned+=amount;qa.updatedAt=qb.updatedAt=Date.now();tx.update(doc(db,'users',from.docId),{questData:qa});tx.update(doc(db,'users',dest.docId),{questData:qb});});alert(`@${to} に ${amount} コイン送金しました`);$('transfer-amount').value='';}catch(e){alert('送金失敗：'+e.message)}
+  };
+  async function recordDailyLoginBonus(){
+    const u=users.find(x=>x.id===currentUser);if(!u)return;
+    const today=todayStr(),prev=u.loginBonus?.last||'',old=u.loginBonus||{};
+    if(prev===today)return;
+    const y=new Date();y.setDate(y.getDate()-1);const yesterday=y.toLocaleDateString('sv-SE');
+    const streak=prev===yesterday?(old.streak||0)+1:1,coins=Math.min(100,10+Math.min(streak-1,9)*5);
+    const q=normalizeQuestData({...defaultQuestData(),...(u.questData||{})});q.coin+=coins;q.earned+=coins;q.updatedAt=Date.now();
+    await updateDoc(doc(db,'users',u.docId),{questData:q,loginBonus:{last:today,streak,total:(old.total||0)+1}});
+    const el=$('login-bonus-status');if(el)el.textContent=`${streak}日連続！本日のログインボーナス 🪙+${coins}`;
+  }
+  const fmtMinutes = m => { m = Math.max(0, Math.floor(Number(m) || 0)); return `${Math.floor(m / 60)}時間${m % 60}分`; };
+  window.renderLeaderboard = () => {
+    const el = $('leaderboard-list');
+    if (!el) return;
+    const mode = $('rank-sort')?.value || 'level';
+    const medalOf = i => ['🥇', '🥈', '🥉'][i] || `${i + 1}位`;
+
+    if (mode === 'post_views' || mode === 'post_likes') {
+      const key = mode === 'post_likes' ? p => p.likes?.length || 0 : p => p.views || 0;
+      const arr = [...htmlList].sort((a, b) => key(b) - key(a)).slice(0, 50);
+      el.innerHTML = arr.length ? arr.map((p, i) => `<div class="user-card-item">
+        <div class="user-info-row" style="font-size:15px;"><strong>${medalOf(i)}</strong> ${esc(p.title)}</div>
+        <div class="rank-row-sub">投稿者: @${userDecoHtml(p.author || '不明')}</div>
+        <div class="rank-row-sub">👀 ${p.views || 0}回閲覧 ・ ♥ ${p.likes?.length || 0} ・ 💬 ${p.comments?.length || 0}</div>
+        <button type="button" class="card-btn" style="margin-top:6px;padding:6px 12px;font-size:12px;" onclick="openHtmlModal('${p.docId}')">開く</button>
+      </div>`).join('') : '<p style="text-align:center;color:#888;padding:20px;">投稿がありません</p>';
+      return;
+    }
+
+    const stats = new Map();
+    htmlList.forEach(p => {
+      const s = stats.get(p.author) || { n: 0, views: 0, likes: 0 };
+      s.n++; s.views += p.views || 0; s.likes += p.likes?.length || 0;
+      stats.set(p.author, s);
+    });
+    const st = u => stats.get(u.id) || { n: 0, views: 0, likes: 0 };
+    const lastOf = u => Number(u.lastLoginAt || u.lastActiveAt) || 0;
+    const keyFn = {
+      level: u => Number(u.questData?.xp) || 0,
+      time: u => Number(u.playMinutes) || 0,
+      last: lastOf,
+      uviews: u => st(u).views,
+      ulikes: u => st(u).likes
+    }[mode];
+    const arr = [...users].sort((a, b) => keyFn(b) - keyFn(a)).slice(0, 100);
+    el.innerHTML = arr.length ? arr.map((u, i) => {
+      const qd = u.id === currentUser ? getLocalQuest(currentUser) : u.questData;
+      const ttl = resolveEquipped(qd, 'title'), nd = nameDecoAttrs(resolveEquipped(qd, 'nameColor'));
+      const xp = Number(qd?.xp) || 0, last = lastOf(u), s = st(u);
+      return `<div class="user-card-item">
+        <div class="user-info-row" style="font-size:15px;"><strong>${medalOf(i)}</strong> <strong class="${nd.cls}" style="${nd.style}">@${esc(u.id)}</strong>${ttl ? `<span class="user-title-badge">${esc(ttl.badge)}</span>` : ''}</div>
+        <div class="rank-row-sub">⭐ Lv.${calcLevel(xp)}（✨${xp} XP）</div>
+        <div class="rank-row-sub">🏅 称号: ${ttl ? esc(ttl.badge) : 'なし'}</div>
+        <div class="rank-row-sub">⏱ 累計ログイン時間: ${fmtMinutes(u.playMinutes)}</div>
+        <div class="rank-row-sub">🕒 最終ログイン: ${last ? new Date(last).toLocaleString('ja-JP') : '記録なし'}</div>
+        <div class="rank-row-sub">📝 作品 ${s.n}件 ・ 👀 総閲覧 ${s.views} ・ ♥ 総いいね ${s.likes}</div>
+      </div>`;
+    }).join('') : '<p style="text-align:center;color:#888;padding:20px;">ユーザーがいません</p>';
+  };
+
+  // ログイン時間の記録（画面を開いている間、5分ごとにまとめて加算）
+  let playAcc = 0;
+  const flushPlayTime = async () => {
+    const u = users.find(x => x.id === currentUser);
+    if (!u || playAcc <= 0 || !navigator.onLine) return;
+    const n = playAcc; playAcc = 0;
+    try { await updateDoc(doc(db, 'users', u.docId), { playMinutes: increment(n), lastActiveAt: Date.now() }); } catch { playAcc += n; }
+  };
+  setInterval(() => { if (currentUser && document.visibilityState === 'visible') { playAcc++; if (playAcc >= 5) flushPlayTime(); } }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPlayTime(); });
+
+  // Add direct admin coin adjustment controls to user cards.
+  const _renderAdminLists=renderAdminLists;
+  renderAdminLists=function(){_renderAdminLists();const el=$('admin-user-list');if(!el)return;el.querySelectorAll('.user-card-item').forEach((card,i)=>{const u=users[i];if(!u||card.querySelector('.coin-adjust'))return;const wrap=document.createElement('div');wrap.className='user-actions coin-adjust';wrap.innerHTML=`<input type="number" placeholder="+/- コイン" style="max-width:130px;margin:0"><button type="button">適用</button>`;wrap.querySelector('button').onclick=async()=>{const n=Math.trunc(Number(wrap.querySelector('input').value));if(!n)return alert('増減額を入力');const q=normalizeQuestData({...defaultQuestData(),...(u.questData||{})});if(q.coin+n<0)return alert('コインが不足します');q.coin+=n;if(n>0)q.earned+=n;else q.spent+=-n;q.updatedAt=Date.now();await updateDoc(doc(db,'users',u.docId),{questData:q});alert(`${u.id} のコインを ${n>0?'+':''}${n} しました`)};card.append(wrap)});};
+  // Seller-side real-time sale notification (compare prior snapshot values).
+  let saleSnapshotReady=false;
+  const saleCounts=new Map();
+  onSnapshot(query(collection(db,'market'),orderBy('createdAt','desc')),snap=>{
+    snap.docChanges().forEach(ch=>{
+      const item=ch.doc.data(),id=ch.doc.id,prev=saleCounts.get(id)||0,now=Number(item.soldCount)||0;
+      if(saleSnapshotReady&&ch.type==='modified'&&item.seller===currentUser&&now>prev){
+        showToast(`💰 フリマ売上！「${item.title}」が購入されました`);
+      }
+      saleCounts.set(id,now);
+    });
+    snap.docs.forEach(d=>saleCounts.set(d.id,Number(d.data().soldCount)||0));
+    saleSnapshotReady=true;
+  });
+  // Refresh the login bonus display when account view opens.
+  const _renderAccount=renderAccount;
+  renderAccount=function(){_renderAccount();const b=$('login-bonus-status'),u=users.find(x=>x.id===currentUser);if(b)b.textContent=u?.loginBonus?`${u.loginBonus.streak}日連続ログイン / 累計${u.loginBonus.total||0}日`:'ログインボーナスを準備中';};
+
+</script>
+</body>
+</html>
