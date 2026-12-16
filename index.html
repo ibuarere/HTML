@@ -216,6 +216,10 @@
 </style>
 </head>
 <body>
+<div id="sys-banner" style="display:none;position:sticky;top:0;z-index:10000;background:#ff9500;color:#fff;font-size:13px;font-weight:bold;padding:8px 12px;align-items:center;justify-content:center;gap:10px;text-align:center;flex-wrap:wrap;"><span id="sys-banner-text"></span><button id="sys-banner-btn" onclick="reloadLatest()" style="display:none;margin:0;padding:4px 12px;font-size:12px;width:auto;background:#fff;color:#c05600;border:0;border-radius:6px;">更新する</button></div>
+<div id="maint-overlay" style="display:none;position:fixed;inset:0;z-index:20000;background:#1c1c1e;color:#fff;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;gap:12px;"><div style="font-size:52px;">🛠</div><h2 style="margin:0;">メンテナンス中</h2><p id="maint-msg" style="margin:0;max-width:440px;line-height:1.7;"></p><p id="maint-until" style="margin:0;font-weight:bold;"></p><p style="margin:0;font-size:12px;opacity:.7;">ログインしたままお待ちください。終了すると自動で元に戻ります。</p></div>
+<div id="force-overlay" style="display:none;position:fixed;inset:0;z-index:20001;background:#1c1c1e;color:#fff;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;gap:12px;"><div style="font-size:52px;">🆕</div><h2 style="margin:0;">更新が必要です</h2><p style="margin:0;max-width:420px;line-height:1.7;">この版は古くなったため、使えなくなりました。更新してください。</p><button onclick="reloadLatest()" style="margin:0;padding:10px 24px;width:auto;">更新する</button></div>
+<div id="ver-badge" style="position:fixed;right:8px;bottom:4px;font-size:10px;color:#888;opacity:.75;pointer-events:none;z-index:5;"></div>
 
 <div id="toast-notification" class="toast-notification"></div>
 
@@ -717,7 +721,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
   import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app-check.js";
   import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
-  import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, orderBy, increment, getDocs, where, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+  import { getFirestore, collection, addDoc as _addDoc, doc, updateDoc as _updateDoc, deleteDoc as _deleteDoc, setDoc as _setDoc, onSnapshot, query, orderBy, increment, getDocs, where, runTransaction as _runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
   const fbApp = initializeApp({
     apiKey: "AIzaSyCyVJFmFkJYv_4PKfhjceAUp46UuKlinyk",
@@ -759,11 +763,141 @@
     const ov = Object.fromEntries(ex.filter(x => x.override).map(x => [x.baseId, x]));
     OFFICIAL_SHOP_ITEMS.length = 0;
     BASE_OFFICIAL_ITEMS.forEach(b => { const o = ov[b.id]; OFFICIAL_SHOP_ITEMS.push(o && Math.floor(+o.price) >= 1 ? { ...b, price: Math.floor(+o.price) } : { ...b }); });
-    ex.filter(x => !x.override && ['title', 'nameColor', 'frame'].includes(x.cat) && Math.floor(+x.price) >= 1)
+    ex.filter(x => !x.override && ['title', 'nameColor', 'frame', 'css', 'html'].includes(x.cat) && Math.floor(+x.price) >= 1)
       .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
-      .forEach(x => OFFICIAL_SHOP_ITEMS.push({ id: 'o_' + x.docId, cat: x.cat, name: String(x.name || '').slice(0, 60), desc: String(x.desc || ''), price: Math.floor(+x.price), badge: x.cat === 'title' ? String(x.badge || x.name || '').slice(0, 10) : undefined, color: x.cat === 'title' ? undefined : (x.color === 'rainbow' && x.cat === 'nameColor' ? 'rainbow' : (/^#[0-9a-fA-F]{6}$/.test(String(x.color || '')) ? x.color : '#ff9500')) }));
+      .forEach(x => OFFICIAL_SHOP_ITEMS.push({
+        id: 'o_' + x.docId, cat: x.cat, name: String(x.name || '').slice(0, 60), desc: String(x.desc || ''), price: Math.floor(+x.price),
+        badge: x.cat === 'title' ? String(x.badge || x.name || '').slice(0, 10) : undefined,
+        color: ['title', 'css', 'html'].includes(x.cat) ? undefined : (x.color === 'rainbow' && x.cat === 'nameColor' ? 'rainbow' : (/^#[0-9a-fA-F]{6}$/.test(String(x.color || '')) ? x.color : '#ff9500')),
+        css: x.cat === 'css' ? String(x.css || '').slice(0, 300000) : undefined,
+        html: x.cat === 'html' ? String(x.html || '').slice(0, 300000) : undefined
+      }));
     try { renderShop(); renderHome(); } catch {}
   }, () => {});
+
+  // ===== 運営機能（ver614）: 版・メンテナンス・オンライン状況 =====
+  const APP_VER = 'ver614';
+  const BUILD_TIME = 1797422400000;
+  const verNum = v => Number(String(v || '').replace(/\D/g, '')) || 0;
+  let SYS = null, APPINFO = null;
+  const sysActive = () => !!SYS && SYS.enabled === true && Date.now() >= (SYS.startAt || 0) && Date.now() < (SYS.endAt || 0);
+  const sysScope = () => sysActive() ? (SYS.scope || 'all') : null;
+  function sysBlocked(coll) {
+    const sc = sysScope();
+    if (!sc || auth.currentUser) return false;
+    if (coll === 'presence' || coll === 'loginLogs') return false;
+    if (coll === '*') return sc === 'all' || sc === 'readonly';
+    if (sc === 'all' || sc === 'readonly') return true;
+    if (sc === 'posts') return coll === 'posts' || coll === 'themes';
+    if (sc === 'market') return coll === 'market' || coll === 'marketLogs';
+    return false;
+  }
+  const sysDenied = coll => {
+    if (!sysBlocked(coll)) return null;
+    try { showToast('🛠 メンテナンス中のため、この操作はできません'); } catch {}
+    return Promise.reject(new Error('maintenance'));
+  };
+  const _top = ref => String((ref && ref.path) || '').split('/')[0];
+  const addDoc = (ref, ...a) => sysDenied(_top(ref)) || _addDoc(ref, ...a);
+  const updateDoc = (ref, ...a) => sysDenied(_top(ref)) || _updateDoc(ref, ...a);
+  const deleteDoc = (ref, ...a) => sysDenied(_top(ref)) || _deleteDoc(ref, ...a);
+  const runTransaction = (d, fn, o) => sysDenied('*') || _runTransaction(d, fn, o);
+
+  const fmtT = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const leftText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`; };
+  let logoutDone = false;
+  function renderSys() {
+    const ov = $('maint-overlay'), bn = $('sys-banner'), fo = $('force-overlay');
+    if (!ov || !bn || !fo) return;
+    const now = Date.now(), sc = sysScope(), admin = !!auth.currentUser;
+    const exempt = admin || (SYS?.exemptIds || []).includes(currentUser);
+    const showOv = sc === 'all' && !exempt;
+    ov.style.display = showOv ? 'flex' : 'none';
+    if (showOv) {
+      $('maint-msg').textContent = SYS.message || 'ただいまメンテナンス中です。';
+      $('maint-until').textContent = `再開予定: ${fmtT(SYS.endAt)}（あと約${leftText(SYS.endAt - now)}）`;
+    }
+    fo.style.display = verNum(APPINFO?.forceBelow) > verNum(APP_VER) ? 'flex' : 'none';
+    let txt = '', upd = false;
+    if (sc && sc !== 'all') txt = `🛠 メンテナンス中（${{ readonly: '閲覧のみ', posts: '投稿・テーマの操作を停止中', market: 'マーケットの操作を停止中' }[sc] || ''}）${SYS.message ? ' — ' + SYS.message : ''}　再開予定 ${fmtT(SYS.endAt)}`;
+    else if (!sc && SYS?.enabled === true && (SYS.startAt || 0) > now && SYS.endAt > now && (SYS.startAt - now) <= (SYS.noticeMin ?? 30) * 60000)
+      txt = `⏰ あと${leftText(SYS.startAt - now)}でメンテナンスが始まります（${fmtT(SYS.startAt)}〜${fmtT(SYS.endAt)}）${SYS.message ? ' — ' + SYS.message : ''}`;
+    else if (verNum(APPINFO?.latest) > verNum(APP_VER)) {
+      const h = (APPINFO.history || []).slice(-1)[0];
+      txt = `🆕 新しい版（${APPINFO.latest}）があります${h?.text ? ' — ' + h.text : ''}`; upd = true;
+    }
+    bn.style.display = txt ? 'flex' : 'none';
+    if (txt) { $('sys-banner-text').textContent = txt; $('sys-banner-btn').style.display = upd ? 'inline-block' : 'none'; }
+    if (sc && SYS.logoutBefore && currentUser && !admin && !logoutDone) {
+      const at = Number(localStorage.getItem('app_login_at') || 0);
+      if (at < SYS.logoutBefore) { logoutDone = true; window.handleLogout(); }
+    }
+  }
+  window.reloadLatest = () => { location.href = location.pathname + '?v=' + Date.now(); };
+  onSnapshot(doc(db, 'appInfo', 'maintenance'), snap => { SYS = snap.exists() ? snap.data() : null; renderSys(); }, () => {});
+  onSnapshot(doc(db, 'appInfo', 'main'), snap => { APPINFO = snap.exists() ? snap.data() : null; renderSys(); }, () => {});
+  setInterval(renderSys, 1000);
+  if ($('ver-badge')) $('ver-badge').textContent = `${APP_VER} ・ ${fmtT(BUILD_TIME)} 更新`;
+
+  // --- オンライン状況の記録（presence）とログイン履歴 ---
+  const ua = navigator.userAgent;
+  const devInfo = {
+    device: /iPhone|iPod/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '不明',
+    browser: /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'その他'
+  };
+  const SCREEN_LABEL = { 'screen-initial': 'ログイン前', 'screen-login': 'ログイン中の入力', 'screen-signup': '新規登録', 'screen-home': '掲示板を見ている', 'screen-shop': 'ショップ', 'screen-news': 'お知らせ', 'screen-mail': 'メール', 'screen-ranking': 'ランキング', 'screen-account': 'アカウント設定', 'screen-admin': '管理者画面', 'screen-blocked': 'ブロック画面' };
+  const presDocId = () => users.find(x => x.id === currentUser)?.docId;
+  const presView = () => {
+    const mm = $('view-modal');
+    if (mm && mm.style.display === 'flex') return '作品を閲覧: ' + String($('modal-title')?.textContent || '').slice(0, 40);
+    const id = document.querySelector('.screen.active')?.id;
+    if (id === 'screen-home' && ($('html-code-input')?.value || '').trim()) return '投稿を作成中';
+    return SCREEN_LABEL[id] || id || '';
+  };
+  function presWrite(extra = {}) {
+    const did = presDocId();
+    if (!did || !currentUser) return;
+    _setDoc(doc(db, 'presence', did), {
+      id: currentUser, lastSeen: Date.now(), online: true, state: document.visibilityState === 'visible' ? 'active' : 'away',
+      view: presView(), device: devInfo.device, browser: devInfo.browser, ver: APP_VER, build: BUILD_TIME,
+      since: Number(localStorage.getItem('app_login_at') || 0), ...extra
+    }, { merge: true }).catch(() => {});
+  }
+  function logEvent(type) {
+    if (!currentUser) return;
+    _addDoc(collection(db, 'loginLogs'), { id: currentUser, type, at: Date.now(), device: devInfo.device, browser: devInfo.browser, ver: APP_VER }).catch(() => {});
+  }
+  setInterval(() => { if (currentUser && document.visibilityState === 'visible') presWrite(); }, 30000);
+  setTimeout(() => presWrite(), 4000);
+  document.addEventListener('visibilitychange', () => { if (currentUser) presWrite(); });
+  window.addEventListener('pageshow', e => { if (e.persisted && currentUser) presWrite(); });
+  window.addEventListener('pagehide', () => { if (currentUser) presWrite({ online: false, state: 'closed' }); });
+
+  // --- 公式ショップのCSSテーマ／HTMLテンプレート ---
+  window.applyOfficialCss = id => {
+    const item = OFFICIAL_SHOP_ITEMS.find(x => x.id === id && x.cat === 'css');
+    if (!item || !getLocalQuest(currentUser).ownedItems.includes(id)) return;
+    applyCss(item.css); localStorage.setItem('app_custom_css', item.css);
+    showToast(`🎨「${item.name}」を適用しました`);
+  };
+  window.resetOfficialCss = () => {
+    const base = cssSamples.system ?? '';
+    applyCss(base); localStorage.setItem('app_custom_css', base);
+    showToast('🎨 元のデザインに戻しました');
+  };
+  window.useOfficialTemplate = id => {
+    const item = OFFICIAL_SHOP_ITEMS.find(x => x.id === id && x.cat === 'html');
+    if (!item || !getLocalQuest(currentUser).ownedItems.includes(id)) return;
+    showScreen('screen-home');
+    const ta = $('html-code-input');
+    if (ta) { ta.value = item.html; ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    showToast(`📝「${item.name}」を投稿エディタに入れました`);
+  };
+  const officialBtn = (item, owned, base) => owned && item.cat === 'css'
+    ? `<div style="display:flex;gap:6px;"><button type="button" class="btn-success" onclick="applyOfficialCss('${item.id}')" style="margin:0;padding:8px;font-size:13px;">🎨 適用する</button><button type="button" class="btn-secondary" onclick="resetOfficialCss()" style="margin:0;padding:8px;font-size:13px;">元に戻す</button></div>`
+    : owned && item.cat === 'html'
+      ? `<button type="button" class="btn-success" onclick="useOfficialTemplate('${item.id}')" style="margin:0;padding:8px;font-size:13px;">📝 投稿エディタで使う</button>`
+      : base;
 
   // ---- フリマ装飾（称号・ネームカラー・投稿カード）共通ヘルパー ----
   const DECO_TYPES = ['title', 'nameColor', 'frame'];
@@ -1262,7 +1396,7 @@
 
   const isValidGmail = e => /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(e.trim());
   const isReadOnlyUser = () => !!users.find(x => x.id === currentUser)?.readOnly;
-  const guardReadOnly = () => isReadOnlyUser() ? (alert('このアカウントは閲覧のみです。入力・保存はできません。'), true) : false;
+  const guardReadOnly = () => isReadOnlyUser() ? (alert('このアカウントは閲覧のみです。入力・保存はできません。'), true) : (['all', 'readonly'].includes(sysScope()) && !auth.currentUser ? (alert('メンテナンス中のため、入力・保存はできません。'), true) : false);
 
   function checkCurrentUserStatus() {
     if (!currentUser) return showScreen('screen-initial');
@@ -1354,14 +1488,17 @@
         localStorage.setItem(WALLET_KEY, JSON.stringify(mq));
       }
       localStorage.setItem('app_current_user', id);
+ localStorage.setItem('app_login_at', String(Date.now()));
       if (user.blockedUntil > Date.now()) return showBlockedScreen(user.blockedUntil);
       showScreen('screen-home');
       updateDoc(doc(db, 'users', user.docId), { lastLoginAt: Date.now() }).catch(() => {});
+      presWrite({ since: Number(localStorage.getItem('app_login_at') || Date.now()) }); logEvent('login');
       await flushOfflineQuestData();
       await recordDailyLoginBonus();
       await trackQuest('login', 1);
     },
     handleLogout: () => {
+ presWrite({ online: false, state: 'logout' }); logEvent('logout');
       clearInterval(timerInterval);
       currentUser = null;
       localStorage.removeItem('app_current_user');
@@ -1834,7 +1971,7 @@
       offEl.innerHTML = OFFICIAL_SHOP_ITEMS.map(item => {
         const owned = d.ownedItems.includes(item.id);
         const equipped = d.equipped[item.cat] === item.id;
-        const btn = owned
+        const btn0 = owned
           ? `<button type="button" class="${equipped ? 'btn-success' : 'btn-secondary'}" onclick="toggleEquipItem('${item.cat}','${item.id}')" style="margin:0;padding:8px;font-size:13px;">${equipped ? '✅ 装備中（外す）' : '装備する'}</button>`
           : `<button type="button" onclick="buyOfficialItem('${item.id}')" style="margin:0;padding:8px;font-size:13px;">🪙 ${item.price} で購入</button>`;
         return `<div class="shop-item-card">
@@ -1845,7 +1982,7 @@
             </div>
             <p style="font-size:12px;color:#666;margin:0;">${esc(item.desc)}</p>
           </div>
-          ${btn}
+          ${officialBtn(item, owned, btn0)}
         </div>`;
       }).join('');
     }
