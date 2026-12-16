@@ -410,7 +410,7 @@
         </select>
       </div>
     </div>
-    <div class="card-grid" id="html-card-grid"><div class="card admin-card" onclick="openAdminAuth()">かんり者</div></div>
+    <div class="card-grid" id="html-card-grid"></div>
   </div>
 
   <div id="screen-news" class="screen">
@@ -720,7 +720,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
   import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app-check.js";
-  import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, setPersistence, inMemoryPersistence } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
   import { getFirestore, collection, addDoc as _addDoc, doc, updateDoc as _updateDoc, deleteDoc as _deleteDoc, setDoc as _setDoc, onSnapshot, query, orderBy, increment, getDocs, where, runTransaction as _runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
   const fbApp = initializeApp({
@@ -756,6 +756,8 @@
   ];
 
   const auth = getAuth();
+  // 管理者ログインは保存しない（再読み込みで消える）。以前この端末に残った管理者ログインも起動時に消す
+  setPersistence(auth, inMemoryPersistence).then(() => auth.signOut()).catch(() => {});
   // 管理ツールから追加・価格変更された公式アイテムを反映（Firestore: officialItems）
   const BASE_OFFICIAL_ITEMS = OFFICIAL_SHOP_ITEMS.map(x => ({ ...x }));
   onSnapshot(collection(db, 'officialItems'), snap => {
@@ -776,8 +778,8 @@
   }, () => {});
 
   // ===== 運営機能（ver614）: 版・メンテナンス・オンライン状況 =====
-  const APP_VER = 'ver614';
-  const BUILD_TIME = 1797422400000;
+  const APP_VER = 'ver616';
+  const BUILD_TIME = 1797429600000;
   const verNum = v => Number(String(v || '').replace(/\D/g, '')) || 0;
   let SYS = null, APPINFO = null;
   const sysActive = () => !!SYS && SYS.enabled === true && Date.now() >= (SYS.startAt || 0) && Date.now() < (SYS.endAt || 0);
@@ -1409,6 +1411,7 @@
   }
 
   window.showScreen = screenId => {
+ if (screenId !== 'screen-admin' && auth.currentUser) auth.signOut().catch(() => {});
     const u = users.find(x => x.id === currentUser);
     if (u?.blockedUntil > Date.now()) return showBlockedScreen(u.blockedUntil);
     clearInterval(timerInterval);
@@ -1498,7 +1501,7 @@
       await trackQuest('login', 1);
     },
     handleLogout: () => {
- presWrite({ online: false, state: 'logout' }); logEvent('logout');
+ presWrite({ online: false, state: 'logout' }); logEvent('logout'); if (auth.currentUser) auth.signOut().catch(() => {});
       clearInterval(timerInterval);
       currentUser = null;
       localStorage.removeItem('app_current_user');
@@ -1623,7 +1626,7 @@
       });
 
     const grid = $('html-card-grid');
-    grid.innerHTML = `<div class="card admin-card" onclick="openAdminAuth()">かんり者</div>`;
+    grid.innerHTML = '';
     if (!filtered.length) return grid.insertAdjacentHTML('beforeend', '<p style="grid-column:1/-1;text-align:center;color:#888;padding:20px">該当する投稿がありません</p>');
 
     filtered.forEach(item => {
@@ -2256,17 +2259,8 @@
 
   // 管理者機能
   Object.assign(window, {
-    openAdminAuth: () => { showScreen('screen-admin'); $('admin-auth').style.display = 'block'; $('admin-content').style.display = 'none'; $('admin-pass').value = ''; },
-    checkAdminPass: async () => {
-      const pass = $('admin-pass').value;
-      const email = prompt('管理者のメールアドレス', localStorage.getItem('admin_email') || '');
-      if (!email || !pass) return;
-      try {
-        await signInWithEmailAndPassword(auth, email.trim(), pass);
-        localStorage.setItem('admin_email', email.trim());
-        $('admin-auth').style.display = 'none'; $('admin-content').style.display = 'block'; renderAdminLists();
-      } catch (e) { alert('ログインできませんでした'); }
-    },
+    openAdminAuth: () => { alert('管理操作は管理ツールで行います。'); },
+    checkAdminPass: () => { alert('管理操作は管理ツールで行います。'); },
     showAdminTab: tab => ['block', 'edit', 'news', 'comments', 'quests', 'gifts', 'mails', 'market'].forEach(t => $('admin-tab-' + t).style.display = t === tab ? 'block' : 'none'),
     addNewsContent: async () => {
       const [title, body, link] = ['admin-news-title', 'admin-news-body', 'admin-news-link'].map(i => $(i).value.trim());
