@@ -236,8 +236,7 @@
     <h2>ログイン</h2>
     <input type="text" id="login-id" placeholder="ID">
     <input type="password" id="login-pass" placeholder="パスワード">
-    <input type="email" id="login-email" placeholder="Gmail (〜@gmail.com)">
-    <div id="login-error" class="error-msg"></div>
+        <div id="login-error" class="error-msg"></div>
     <button onclick="handleLogin()">完了</button>
     <button onclick="showScreen('screen-initial')" class="btn-secondary">戻る</button>
   </div>
@@ -246,8 +245,8 @@
     <h2>新規作成</h2>
     <input type="text" id="signup-id" placeholder="ID">
     <input type="password" id="signup-pass" placeholder="パスワード">
-    <input type="email" id="signup-email" placeholder="Gmail (〜@gmail.com)">
-    <div id="signup-error" class="error-msg"></div>
+<input type="email" id="signup-email" placeholder="Gmail (〜@gmail.com)　※管理者の本人確認用">
+        <div id="signup-error" class="error-msg"></div>
     <button onclick="handleSignup()">完了</button>
     <button onclick="showScreen('screen-initial')" class="btn-secondary">戻る</button>
   </div>
@@ -720,7 +719,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
   import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app-check.js";
-  import { getAuth, signInWithEmailAndPassword, setPersistence, inMemoryPersistence } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
   import { getFirestore, collection, addDoc as _addDoc, doc, updateDoc as _updateDoc, deleteDoc as _deleteDoc, setDoc as _setDoc, onSnapshot, query, orderBy, increment, getDocs, where, runTransaction as _runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
   const fbApp = initializeApp({
@@ -756,8 +755,18 @@
   ];
 
   const auth = getAuth();
-  // 管理者ログインは保存しない（再読み込みで消える）。以前この端末に残った管理者ログインも起動時に消す
-  setPersistence(auth, inMemoryPersistence).then(() => auth.signOut()).catch(() => {});
+  // ===== ログイン（Firebase Authentication）=====
+  let AUTH_READY = false;
+  const AUTH_SUFFIX = '@bbs-user.example.com';
+  const sha = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const authEmailOf = (docId, n = 0) => `u${docId.toLowerCase()}${n ? 'r' + n : ''}${AUTH_SUFFIX}`;
+  const authPassOf = (docId, pass) => sha(`${docId}:${pass}:bbs-v1`);
+  auth.authStateReady().then(() => {
+    AUTH_READY = true;
+    // 以前この端末に残っていた管理者ログインなど、一般ユーザー以外のログインは消す
+    if (auth.currentUser && !String(auth.currentUser.email || '').endsWith(AUTH_SUFFIX)) auth.signOut().catch(() => {});
+    checkCurrentUserStatus();
+  });
   // 管理ツールから追加・価格変更された公式アイテムを反映（Firestore: officialItems）
   const BASE_OFFICIAL_ITEMS = OFFICIAL_SHOP_ITEMS.map(x => ({ ...x }));
   onSnapshot(collection(db, 'officialItems'), snap => {
@@ -778,15 +787,15 @@
   }, () => {});
 
   // ===== 運営機能（ver614）: 版・メンテナンス・オンライン状況 =====
-  const APP_VER = 'ver616';
-  const BUILD_TIME = 1797429600000;
+  const APP_VER = 'ver618';
+  const BUILD_TIME = 1797487200000;
   const verNum = v => Number(String(v || '').replace(/\D/g, '')) || 0;
   let SYS = null, APPINFO = null;
   const sysActive = () => !!SYS && SYS.enabled === true && Date.now() >= (SYS.startAt || 0) && Date.now() < (SYS.endAt || 0);
   const sysScope = () => sysActive() ? (SYS.scope || 'all') : null;
   function sysBlocked(coll) {
     const sc = sysScope();
-    if (!sc || auth.currentUser) return false;
+    if (!sc) return false;
     if (coll === 'presence' || coll === 'loginLogs') return false;
     if (coll === '*') return sc === 'all' || sc === 'readonly';
     if (sc === 'all' || sc === 'readonly') return true;
@@ -811,7 +820,7 @@
   function renderSys() {
     const ov = $('maint-overlay'), bn = $('sys-banner'), fo = $('force-overlay');
     if (!ov || !bn || !fo) return;
-    const now = Date.now(), sc = sysScope(), admin = !!auth.currentUser;
+    const now = Date.now(), sc = sysScope(), admin = false;
     const exempt = admin || (SYS?.exemptIds || []).includes(currentUser);
     const showOv = sc === 'all' && !exempt;
     ov.style.display = showOv ? 'flex' : 'none';
@@ -1225,7 +1234,7 @@
       const name = $('share-theme-name').value.trim(), css = $('custom-css-input').value.trim();
       if (!name || !css) return alert(!name ? 'テーマ名を入力してください' : '共有するCSSを入力してください');
       try {
-        await addDoc(collection(db, 'themes'), { name, css, author: currentUser || 'ゲスト', likes: [], createdAt: Date.now() });
+        await addDoc(collection(db, 'themes'), { authorUid: auth.currentUser?.uid || null, name, css, author: currentUser || 'ゲスト', likes: [], createdAt: Date.now() });
         $('share-theme-name').value = '';
         await trackQuest('theme', 1);
         showToast(`🌐 テーマ「${name}」をみんなに公開しました！`);
@@ -1398,11 +1407,18 @@
 
   const isValidGmail = e => /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(e.trim());
   const isReadOnlyUser = () => !!users.find(x => x.id === currentUser)?.readOnly;
-  const guardReadOnly = () => isReadOnlyUser() ? (alert('このアカウントは閲覧のみです。入力・保存はできません。'), true) : (['all', 'readonly'].includes(sysScope()) && !auth.currentUser ? (alert('メンテナンス中のため、入力・保存はできません。'), true) : false);
+  const guardReadOnly = () => isReadOnlyUser() ? (alert('このアカウントは閲覧のみです。入力・保存はできません。'), true) : (['all', 'readonly'].includes(sysScope()) ? (alert('メンテナンス中のため、入力・保存はできません。'), true) : false);
 
   function checkCurrentUserStatus() {
     if (!currentUser) return showScreen('screen-initial');
+    if (!AUTH_READY) return;
     const u = users.find(x => x.id === currentUser);
+    if (!auth.currentUser || (u && u.authUid && u.authUid !== auth.currentUser.uid)) {
+      // ログインが切れた古いセッション: もう一度ログインしてもらう
+      currentUser = null; localStorage.removeItem('app_current_user'); showScreen('screen-initial');
+      try { showToast('セキュリティ強化のため、もう一度ログインしてください'); } catch {}
+      return;
+    }
     if (u?.blockedUntil > Date.now()) return showBlockedScreen(u.blockedUntil);
     const active = document.querySelector('.screen.active')?.id;
     if (!active || active === 'screen-initial' || active === 'screen-blocked') {
@@ -1411,7 +1427,6 @@
   }
 
   window.showScreen = screenId => {
- if (screenId !== 'screen-admin' && auth.currentUser) auth.signOut().catch(() => {});
     const u = users.find(x => x.id === currentUser);
     if (u?.blockedUntil > Date.now()) return showBlockedScreen(u.blockedUntil);
     clearInterval(timerInterval);
@@ -1461,19 +1476,36 @@
       if (users.some(u => u.id === id)) return err.textContent = '※このIDは既に使われています';
 
       const questData = defaultQuestData();
-      await addDoc(collection(db, 'users'), { id, pass, email, blockedUntil: null, questData });
+      const ref = doc(collection(db, 'users'));
+      let cred;
+      try {
+        cred = await createUserWithEmailAndPassword(auth, authEmailOf(ref.id), await authPassOf(ref.id, pass));
+        await _setDoc(ref, { id, authUid: cred.user.uid, authEmail: authEmailOf(ref.id), blockedUntil: null, questData });
+        _setDoc(doc(db, 'userPrivate', ref.id), { email, authUid: cred.user.uid, createdAt: Date.now() }).catch(() => {});
+      } catch (e) {
+        try { if (cred?.user) await cred.user.delete(); } catch {}
+        return err.textContent = '登録できませんでした。しばらくしてからもう一度お試しください';
+      }
       localStorage.setItem('app_current_user', currentUser = id);
+      localStorage.setItem('app_login_at', String(Date.now()));
       localStorage.setItem(CACHE_PREFIX + id, JSON.stringify(questData));
       syncDopamyuWallet(questData);
       err.textContent = '';
       showScreen('screen-home');
+      presWrite({ since: Date.now() }); logEvent('login');
     },
     handleLogin: async () => {
-      const [id, pass, email] = ['login-id', 'login-pass', 'login-email'].map(i => $(i).value.trim());
+      const [id, pass] = ['login-id', 'login-pass'].map(i => $(i).value.trim());
       const err = $('login-error');
-      if (!isValidGmail(email)) return err.textContent = 'Gmailの形式（〜@gmail.com）が正しくありません';
-      const user = users.find(u => u.id === id && u.pass === pass && u.email === email);
+      if (!id || !pass) return err.textContent = 'IDとパスワードを入力してください';
+      const user = users.find(u => u.id === id);
       if (!user) return err.textContent = '入力情報が間違っています';
+      if (!user.authEmail) return err.textContent = 'このアカウントは移行待ちです。管理者に連絡してください';
+      try {
+        await signInWithEmailAndPassword(auth, user.authEmail, await authPassOf(user.docId, pass));
+      } catch (e) {
+        return err.textContent = e.code === 'auth/too-many-requests' ? '試行回数が多すぎます。しばらくしてからお試しください' : '入力情報が間違っています';
+      }
 
       // Restore the Firebase account snapshot BEFORE recording this login.
       currentUser = id;
@@ -1766,7 +1798,7 @@
       }
 
       try {
-        await addDoc(collection(db, 'market'), {
+        await addDoc(collection(db, 'market'), { sellerUid: auth.currentUser?.uid || null,
           type, title, desc, price, code: deco ? '' : code, deco: decoData, stock,
           seller: currentUser, soldCount: 0, buyers: [], createdAt: Date.now()
         });
@@ -1830,7 +1862,7 @@
         window.saveCustomCss();
         showToast(`🎨 購入したCSSテーマ「${item.title}」を適用しました！`);
       } else {
-        await addDoc(collection(db, 'posts'), {
+        await addDoc(collection(db, 'posts'), { authorUid: auth.currentUser?.uid || null,
           title: `[購入品] ${item.title}`,
           content: item.code,
           category: 'フリマ購入品',
@@ -1870,7 +1902,7 @@
         window.saveCustomCss();
         showToast(`🎨 CSSテーマ「${item.title}」を適用しました！`);
       } else {
-        await addDoc(collection(db, 'posts'), { title: `[着用] ${item.title}`, content: item.code, category: 'フリマ購入品', tags: ['購入品', item.seller], likes: [], comments: [], views: 0, author: currentUser, isFavorite: true, createdAt: Date.now() });
+        await addDoc(collection(db, 'posts'), { authorUid: auth.currentUser?.uid || null, title: `[着用] ${item.title}`, content: item.code, category: 'フリマ購入品', tags: ['購入品', item.seller], likes: [], comments: [], views: 0, author: currentUser, isFavorite: true, createdAt: Date.now() });
         showToast(`📄「${item.title}」をあなたのホームに追加しました！`);
         showScreen('screen-home');
       }
@@ -2100,7 +2132,7 @@
           alert(`「${title}」を更新しました（バージョン更新）`);
           window.cancelEditHtml();
         } else {
-          await addDoc(collection(db, 'posts'), { ...payload, likes: [], comments: [], views: 0, author: currentUser, isFavorite: false, createdAt: Date.now() });
+          await addDoc(collection(db, 'posts'), { authorUid: auth.currentUser?.uid || null, ...payload, likes: [], comments: [], views: 0, author: currentUser, isFavorite: false, createdAt: Date.now() });
           await trackQuest('post', 1);
           alert(`「${title}」を追加しました！`);
           ['html-title-input', 'html-code-input', 'html-password-input', 'html-category-input', 'html-tags-input', 'html-file-input'].forEach(i => $(i).value = '');
@@ -2177,7 +2209,7 @@
       } catch (e) { return alert('送金に失敗しました：' + e.message); }
     }
 
-    await addDoc(collection(db, 'mails'), { from: currentUser, to, body, coin, createdAt: Date.now() });
+    await addDoc(collection(db, 'mails'), { fromUid: auth.currentUser?.uid || null, from: currentUser, to, body, coin, createdAt: Date.now() });
     $('mail-body-input').value = '';
     $('mail-coin-input').value = '';
     alert(coin > 0 ? `@${to} にメールと 🪙${coin} を送信しました！` : `@${to} にメールを送信しました！`);
